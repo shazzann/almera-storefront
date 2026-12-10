@@ -4,6 +4,7 @@ import Image from "@/components/image";
 import { useEffect, useState } from "react";
 import { CheckIcon, ChevronIcon, CloseIcon, PlusIcon } from "@/components/icons";
 import { DENIM_SIZES, SIZES, formatLKR, nameWithColour } from "@/lib/catalog";
+import { DEFAULT_FINANCE_SETTINGS } from "@/lib/insights.utils";
 import { useAdmin } from "./admin-app";
 import { CameraIcon, TrashIcon } from "./admin-icons";
 import { AdminSheet, EmptyState, Field, NumberInput, StickyBar, StockRow, SwitchRow, TopBar, Card } from "./ui";
@@ -32,6 +33,9 @@ type Form = {
   priceStitched: string;
   wasUnstitched: string;
   wasStitched: string;
+  costUnstitched: string;
+  costStitched: string;
+  variantCostOverrides: Record<string, string>;
   unstitchedStock: number;
   sizes: string[];
   sizeStocks: Record<string, number>;
@@ -56,6 +60,9 @@ const BLANK: Form = {
   priceStitched: "",
   wasUnstitched: "",
   wasStitched: "",
+  costUnstitched: "",
+  costStitched: "",
+  variantCostOverrides: {},
   unstitchedStock: 0,
   sizes: [...SIZES],
   sizeStocks: {},
@@ -72,6 +79,12 @@ const text = (v: unknown) => (v == null ? "" : String(num(v)));
 
 function formFrom(p: ProductRow): Form {
   const rows = stockRows(p);
+  const overrides: Record<string, string> = {};
+  for (const v of p.product_variants ?? []) {
+    if (v.cost_override != null) {
+      overrides[`${v.stitching}:${v.size}`] = String(num(v.cost_override));
+    }
+  }
   return {
     name: p.name,
     description: p.description ?? "",
@@ -84,6 +97,9 @@ function formFrom(p: ProductRow): Form {
     priceStitched: text(p.price_stitched),
     wasUnstitched: text(p.was_price_unstitched),
     wasStitched: text(p.was_price_stitched),
+    costUnstitched: text(p.cost_unstitched),
+    costStitched: text(p.cost_stitched),
+    variantCostOverrides: overrides,
     unstitchedStock: rows.unstitched ?? 0,
     sizes: p.sizes?.length ? p.sizes : [...SIZES],
     sizeStocks: Object.fromEntries(rows.stitched.map((s) => [s.size, s.qty])),
@@ -160,6 +176,10 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
   const [customPiece, setCustomPiece] = useState("");
   const [askDelete, setAskDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [showSizeCosts, setShowSizeCosts] = useState(
+    () => Object.keys(initial.variantCostOverrides).length > 0,
+  );
+  const defaultTailoringCost = data.financeSettings?.default_tailoring_cost ?? DEFAULT_FINANCE_SETTINGS.default_tailoring_cost;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -277,6 +297,11 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
             price_stitched: opt(form.soldStitched, form.priceStitched),
             was_price_unstitched: opt(form.soldUnstitched, form.wasUnstitched),
             was_price_stitched: opt(form.soldStitched, form.wasStitched),
+            cost_unstitched: form.soldUnstitched && form.costUnstitched !== "" ? num(form.costUnstitched) : null,
+            cost_stitched: form.soldStitched && form.costStitched !== "" ? num(form.costStitched) : null,
+            variant_cost_overrides: Object.fromEntries(
+              Object.entries(form.variantCostOverrides).map(([k, v]) => [k, v !== "" ? num(v) : null]),
+            ),
             pieces: form.pieces,
             sizes: form.sizes,
             tags: form.tags,
@@ -461,6 +486,10 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                       <NumberInput value={form.wasUnstitched} onChange={(v) => set("wasUnstitched", v)} prefix="Rs." />
                     </Field>
                   </div>
+                  <Field label="Cost price (optional, admin only)" hint="Used for profit & margin analytics">
+                    <NumberInput value={form.costUnstitched} onChange={(v) => set("costUnstitched", v)} prefix="Rs." />
+                  </Field>
+                  <MarginPreview priceStr={form.priceUnstitched} costStr={form.costUnstitched} />
                   <StockRow label="In stock" value={form.unstitchedStock} onChange={(v) => set("unstitchedStock", v)} />
                 </div>
               )}
@@ -478,6 +507,24 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                       <NumberInput value={form.wasStitched} onChange={(v) => set("wasStitched", v)} prefix="Rs." />
                     </Field>
                   </div>
+                  <div>
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[0.9rem] font-medium">Cost price (optional, admin only)</span>
+                      {form.soldUnstitched && form.costUnstitched !== "" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            set("costStitched", String(num(form.costUnstitched) + defaultTailoringCost))
+                          }
+                          className="rounded-full bg-sage-soft px-2.5 py-1 text-[0.75rem] font-semibold text-sage-deep"
+                        >
+                          Use unstitched + {formatLKR(defaultTailoringCost)} tailoring
+                        </button>
+                      )}
+                    </div>
+                    <NumberInput value={form.costStitched} onChange={(v) => set("costStitched", v)} prefix="Rs." />
+                  </div>
+                  <MarginPreview priceStr={form.priceStitched} costStr={form.costStitched} />
                   <div className="grid grid-cols-2 gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Size type">
                     {[{ label: "M to XXL", sizes: [...SIZES] as string[] }, { label: "Denim 26 to 34", sizes: [...DENIM_SIZES] as string[] }].map((o) => {
                       const on = form.sizes[0] === o.sizes[0];
@@ -492,6 +539,34 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                     {form.sizes.map((s) => (
                       <StockRow key={s} label={`Size ${s}`} value={form.sizeStocks[s] ?? 0} onChange={(v) => set("sizeStocks", { ...form.sizeStocks, [s]: v })} />
                     ))}
+                  </div>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowSizeCosts((v) => !v)}
+                      className="text-[0.82rem] font-medium text-sage-deep underline underline-offset-4"
+                    >
+                      {showSizeCosts ? "Hide per-size cost overrides" : "Per-size cost overrides (optional)"}
+                    </button>
+                    {showSizeCosts && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-xl bg-mist/60 p-3">
+                        {form.sizes.map((s) => {
+                          const key = `stitched:${s}`;
+                          return (
+                            <Field key={s} label={`Size ${s} cost`}>
+                              <NumberInput
+                                value={form.variantCostOverrides[key] ?? ""}
+                                placeholder={form.costStitched || "Default"}
+                                onChange={(v) =>
+                                  set("variantCostOverrides", { ...form.variantCostOverrides, [key]: v })
+                                }
+                                prefix="Rs."
+                              />
+                            </Field>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -639,5 +714,24 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
         </div>
       </AdminSheet>
     </>
+  );
+}
+
+function MarginPreview({ priceStr, costStr }: { priceStr: string; costStr: string }) {
+  const price = num(priceStr);
+  if (costStr === "" || price <= 0) return null;
+  const cost = num(costStr);
+  const profit = price - cost;
+  const margin = (profit / price) * 100;
+  const bad = profit <= 0;
+  return (
+    <p
+      className={`rounded-xl px-3 py-2 text-[0.82rem] font-medium tabular-nums ${
+        bad ? "bg-[#a5432f]/12 text-[#a5432f]" : "bg-sage-soft/75 text-sage-deep"
+      }`}
+    >
+      {bad ? "Warning — cost ≥ price: " : "Unit profit: "}
+      <strong>{formatLKR(profit)}</strong> · {margin.toFixed(1)}% margin
+    </p>
   );
 }

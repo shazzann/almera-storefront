@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WardrobeMark } from "@/components/brand";
 import { DEFAULT_GALLERY, DEFAULT_HERO } from "@/lib/catalog";
-import { BoxIcon, HomeIcon, MoreIcon, OrdersIcon, PercentIcon } from "./admin-icons";
+import { BoxIcon, HomeIcon, InsightsIcon, MoreIcon, OrdersIcon } from "./admin-icons";
 import { GalleryEditor } from "./gallery-editor";
 import { HeroEditor } from "./hero-editor";
 import { HomeScreen } from "./home-screen";
+import { InsightsDashboard } from "./insights/insights-dashboard";
 import { ORDER_FILTERS, type AdminData, type AdminSource } from "./lib";
 import { ActivityScreen, CategoriesScreen, CategoryEditor, CategoryOrderScreen, MoreScreen } from "./more-screens";
 import { OrderDetail } from "./order-detail";
@@ -47,8 +48,8 @@ const TABS = [
   { view: "home", label: "Home", Icon: HomeIcon, owns: ["home"] },
   { view: "orders", label: "Orders", Icon: OrdersIcon, owns: ["orders", "order"] },
   { view: "products", label: "Products", Icon: BoxIcon, owns: ["products", "product"] },
-  { view: "promos", label: "Promos", Icon: PercentIcon, owns: ["promos", "promo"] },
-  { view: "more", label: "More", Icon: MoreIcon, owns: ["more", "categories", "category", "category-order", "activity", "hero", "gallery"] },
+  { view: "insights", label: "Insights", Icon: InsightsIcon, owns: ["insights"] },
+  { view: "more", label: "More", Icon: MoreIcon, owns: ["more", "promos", "promo", "categories", "category", "category-order", "activity", "hero", "gallery"] },
 ] as const;
 
 /** Screens that fill the phone and keep their own action bar in place of the tabs. */
@@ -264,6 +265,8 @@ function Screen({ view, id }: { view: string; id: string | null }) {
       return <OrderDetail id={id} />;
     case "products":
       return <ProductsScreen />;
+    case "insights":
+      return <InsightsDashboard />;
     case "product":
       return <ProductEditor id={id} />;
     case "promos":

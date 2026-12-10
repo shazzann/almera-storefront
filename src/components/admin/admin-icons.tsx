@@ -74,3 +74,6 @@ export const AddToHomeIcon = (p: P) => (
 export const AlertIcon = (p: P) => (
   <svg {...base} {...p}><path d="M12 4 3 20h18z" /><path d="M12 10v4.500M12 17.500v.1" /></svg>
 );
+export const InsightsIcon = (p: P) => (
+  <svg {...base} {...p}><path d="M4 19.5h16" /><path d="M7 16v-4.5" /><path d="M12 16V8" /><path d="M17 16V5" /></svg>
+);

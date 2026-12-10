@@ -1,5 +1,12 @@
 import { formatLKR, SIZES, type GallerySettings, type HeroSettings } from "@/lib/catalog";
 import { COD_MIN_DEPOSIT, getCodBalanceDue, requiresCodDeposit } from "@/lib/cod-deposit";
+import type {
+  ExpenseCategory,
+  FinanceSettings,
+  InsightsActionResponse,
+  InsightsQueryParams,
+  OperatingExpense,
+} from "@/lib/insights.utils";
 
 export type OrderItem = {
   id: string;
@@ -44,7 +51,13 @@ export type Order = {
   order_items?: OrderItem[];
 };
 
-export type Variant = { stitching: string; size: string; stock: number | string };
+export type Variant = {
+  id?: string;
+  stitching: string;
+  size: string;
+  stock: number | string;
+  cost_override?: number | string | null;
+};
 
 export type ProductRow = {
   id?: string;
@@ -58,6 +71,8 @@ export type ProductRow = {
   price_stitched?: number | string | null;
   was_price_unstitched?: number | string | null;
   was_price_stitched?: number | string | null;
+  cost_unstitched?: number | string | null;
+  cost_stitched?: number | string | null;
   images: string[];
   pieces: string[];
   sizes: string[];
@@ -120,6 +135,7 @@ export type AdminData = {
   auditLogs: AuditLog[];
   hero: HeroSettings;
   gallery: GallerySettings;
+  financeSettings?: FinanceSettings;
 };
 
 export type ProductPayload = {
@@ -134,6 +150,9 @@ export type ProductPayload = {
   price_stitched?: number | null;
   was_price_unstitched?: number | null;
   was_price_stitched?: number | null;
+  cost_unstitched?: number | null;
+  cost_stitched?: number | null;
+  variant_cost_overrides?: Record<string, number | null>;
   images: string[];
   pieces: string[];
   sizes: string[];
@@ -147,6 +166,14 @@ export type ProductPayload = {
   is_active: boolean;
   /** Slug of the product this one is another colour of. */
   colour_of?: string;
+};
+
+export type ExpenseInput = {
+  id?: string;
+  expense_date: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
 };
 
 export type OrderStatus =
@@ -180,6 +207,10 @@ export type AdminSource = {
   saveGallery(payload: GallerySettings): Promise<unknown>;
   uploadImage(file: File, folder: string): Promise<string>;
   signOut(): Promise<void>;
+  loadInsights(params: InsightsQueryParams): Promise<InsightsActionResponse>;
+  saveFinanceSettings(settings: FinanceSettings): Promise<FinanceSettings>;
+  saveExpense(expense: ExpenseInput): Promise<OperatingExpense>;
+  deleteExpense(id: string): Promise<unknown>;
 };
 
 export const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -350,6 +381,12 @@ export function fromPrice(p: ProductRow) {
 export function productPayload(p: ProductRow, changes: Partial<ProductPayload> = {}): ProductPayload {
   const { unstitched, stitched } = stockRows(p);
   const opt = (v: unknown) => (v == null ? null : num(v));
+  const variantCostOverrides: Record<string, number | null> = {};
+  for (const v of p.product_variants ?? []) {
+    if (v.cost_override != null) {
+      variantCostOverrides[`${v.stitching}:${v.size}`] = num(v.cost_override);
+    }
+  }
   return {
     id: p.id,
     slug: p.slug,
@@ -362,6 +399,9 @@ export function productPayload(p: ProductRow, changes: Partial<ProductPayload> =
     price_stitched: opt(p.price_stitched),
     was_price_unstitched: opt(p.was_price_unstitched),
     was_price_stitched: opt(p.was_price_stitched),
+    cost_unstitched: opt(p.cost_unstitched),
+    cost_stitched: opt(p.cost_stitched),
+    variant_cost_overrides: variantCostOverrides,
     images: p.images,
     pieces: p.pieces,
     sizes: p.sizes,
@@ -508,6 +548,9 @@ const ACTIVITY_VERB: Record<string, string> = {
   reorder_categories: "Changed category order",
   update_hero: "Updated homepage hero",
   update_gallery: "Updated homepage gallery",
+  update_finance_settings: "Updated finance settings",
+  upsert_operating_expense: "Saved operating expense",
+  delete_operating_expense: "Deleted operating expense",
 };
 
 export function describeActivity(log: AuditLog) {

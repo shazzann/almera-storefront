@@ -15,6 +15,7 @@ import {
   SIZES,
   type CategorySlug,
 } from "@/lib/catalog";
+import { DEFAULT_FINANCE_SETTINGS, type FinanceSettings } from "@/lib/insights.utils";
 import { restoreStock, type StockItem } from "@/lib/stock-helpers.server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin.server";
 import { PAYMENT_PROOF_BUCKET, purgeExpiredPaymentProofs } from "@/lib/payment-proofs.server";
@@ -77,7 +78,7 @@ async function loadDashboardData(accessToken?: string | null) {
   const supabase = getSupabaseAdmin(accessToken);
   const readCategories = () => supabase.from("categories").select("*").order("sort_order", { ascending: true });
 
-  const [firstCategoriesRes, productsRes, ordersRes, couponsRes, auditRes, heroRes, galleryRes] = await Promise.all([
+  const [firstCategoriesRes, productsRes, ordersRes, couponsRes, auditRes, heroRes, galleryRes, productCostsRes, variantCostsRes, financeRes] = await Promise.all([
     readCategories(),
     supabase
       .from("products")
@@ -92,6 +93,9 @@ async function loadDashboardData(accessToken?: string | null) {
     supabase.from("audit_log").select("*").order("created_at", { ascending: false }).limit(50),
     supabase.from("site_settings").select("value").eq("key", "hero").maybeSingle(),
     supabase.from("site_settings").select("value").eq("key", "gallery").maybeSingle(),
+    supabase.from("product_costs").select("product_id, cost_unstitched, cost_stitched"),
+    supabase.from("product_variant_costs").select("variant_id, cost_override"),
+    supabase.from("finance_settings").select("*").eq("id", 1).maybeSingle(),
   ]);
 
   // Seed any missing storefront categories, without overwriting edits made in the console
@@ -132,18 +136,66 @@ async function loadDashboardData(accessToken?: string | null) {
     payment_proof_url: o.payment_proof_path ? (signedUrlMap.get(o.payment_proof_path) ?? null) : null,
   }));
 
+  const pCostMap = new Map<string, { cost_unstitched: number | null; cost_stitched: number | null }>();
+  if (!productCostsRes.error) {
+    for (const row of productCostsRes.data ?? []) {
+      pCostMap.set(String(row.product_id), {
+        cost_unstitched: row.cost_unstitched != null ? Number(row.cost_unstitched) : null,
+        cost_stitched: row.cost_stitched != null ? Number(row.cost_stitched) : null,
+      });
+    }
+  }
+
+  const vCostMap = new Map<string, number | null>();
+  if (!variantCostsRes.error) {
+    for (const row of variantCostsRes.data ?? []) {
+      vCostMap.set(String(row.variant_id), row.cost_override != null ? Number(row.cost_override) : null);
+    }
+  }
+
+  const products = (productsRes.data ?? []).map((p: any) => {
+    const pCost = p.id ? pCostMap.get(p.id) : undefined;
+    return {
+      ...p,
+      cost_unstitched: pCost?.cost_unstitched ?? null,
+      cost_stitched: pCost?.cost_stitched ?? null,
+      product_variants: (p.product_variants ?? []).map((v: any) => ({
+        ...v,
+        cost_override: v.id ? (vCostMap.get(v.id) ?? null) : null,
+      })),
+    };
+  });
+
+  const financeSettings: FinanceSettings =
+    !financeRes.error && financeRes.data
+      ? {
+          card_fee_pct: Number(financeRes.data.card_fee_pct ?? DEFAULT_FINANCE_SETTINGS.card_fee_pct),
+          courier_first_piece: Number(financeRes.data.courier_first_piece ?? DEFAULT_FINANCE_SETTINGS.courier_first_piece),
+          courier_extra_piece: Number(financeRes.data.courier_extra_piece ?? DEFAULT_FINANCE_SETTINGS.courier_extra_piece),
+          cod_extra_fee: Number(financeRes.data.cod_extra_fee ?? DEFAULT_FINANCE_SETTINGS.cod_extra_fee),
+          packaging_cost_per_order: Number(
+            financeRes.data.packaging_cost_per_order ?? DEFAULT_FINANCE_SETTINGS.packaging_cost_per_order,
+          ),
+          default_tailoring_cost: Number(
+            financeRes.data.default_tailoring_cost ?? DEFAULT_FINANCE_SETTINGS.default_tailoring_cost,
+          ),
+          updated_at: financeRes.data.updated_at,
+        }
+      : { ...DEFAULT_FINANCE_SETTINGS };
+
   return {
     supabaseConfigured: true,
     categories:
       categoriesRes.data && categoriesRes.data.length > 0
         ? categoriesRes.data
         : frontendCategoryRows,
-    products: productsRes.data ?? [],
+    products,
     orders,
     coupons: couponsRes.data ?? [],
     auditLogs: auditRes.data ?? [],
     hero: { ...DEFAULT_HERO, ...(heroRes.data?.value ?? {}) },
     gallery: { ...DEFAULT_GALLERY, ...(galleryRes.data?.value ?? {}) },
+    financeSettings,
   };
 }
 
@@ -174,6 +226,9 @@ export async function upsertProductAction(
     is_active: boolean;
     /** Slug of the product this one is another colour of. */
     colour_of?: string | null;
+    cost_unstitched?: number | null;
+    cost_stitched?: number | null;
+    variant_cost_overrides?: Record<string, number | null>;
   },
 ) {
   const admin = await assertAdmin(accessToken);
@@ -300,10 +355,71 @@ export async function upsertProductAction(
   }
 
   if (desiredVariants.length > 0) {
-    const { error: varErr } = await supabase
+    const { data: savedVariants, error: varErr } = await supabase
       .from("product_variants")
-      .upsert(desiredVariants, { onConflict: "product_id,stitching,size" });
+      .upsert(desiredVariants, { onConflict: "product_id,stitching,size" })
+      .select("id, stitching, size");
     if (varErr) throw new Error(varErr.message);
+
+    // Sync admin-only variant cost overrides when provided
+    if (payload.variant_cost_overrides !== undefined && savedVariants) {
+      const toUpsert: Array<{ variant_id: string; product_id: string; cost_override: number; updated_at: string }> = [];
+      const toDeleteIds: string[] = [];
+      const nowIso = new Date().toISOString();
+
+      for (const sv of savedVariants as Array<{ id: string; stitching: string; size: string }>) {
+        const key = `${sv.stitching}:${sv.size}`;
+        const rawCost = payload.variant_cost_overrides[key];
+        if (rawCost != null && Number.isFinite(Number(rawCost)) && Number(rawCost) >= 0) {
+          toUpsert.push({
+            variant_id: sv.id,
+            product_id: data.id,
+            cost_override: Number(rawCost),
+            updated_at: nowIso,
+          });
+        } else {
+          toDeleteIds.push(sv.id);
+        }
+      }
+
+      if (toUpsert.length > 0) {
+        await supabase.from("product_variant_costs").upsert(toUpsert, { onConflict: "variant_id" });
+      }
+      if (toDeleteIds.length > 0) {
+        await supabase.from("product_variant_costs").delete().in("variant_id", toDeleteIds);
+      }
+    }
+  }
+
+  // Sync admin-only product costs when provided
+  if (payload.cost_unstitched !== undefined || payload.cost_stitched !== undefined) {
+    const cu =
+      payload.price_unstitched != null &&
+      payload.cost_unstitched != null &&
+      Number.isFinite(Number(payload.cost_unstitched)) &&
+      Number(payload.cost_unstitched) >= 0
+        ? Number(payload.cost_unstitched)
+        : null;
+    const cs =
+      payload.price_stitched != null &&
+      payload.cost_stitched != null &&
+      Number.isFinite(Number(payload.cost_stitched)) &&
+      Number(payload.cost_stitched) >= 0
+        ? Number(payload.cost_stitched)
+        : null;
+
+    const { error: costErr } = await supabase.from("product_costs").upsert(
+      {
+        product_id: data.id,
+        cost_unstitched: cu,
+        cost_stitched: cs,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "product_id" },
+    );
+    if (costErr && costErr.code !== "42P01" && costErr.code !== "PGRST205") {
+      console.warn("[admin] Failed to save product_costs:", costErr.message);
+    }
   }
 
   await logAuditEvent({

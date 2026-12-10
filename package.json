@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import ./src/lib/seo/__tests__/register-loader.mjs --test src/lib/seo/__tests__/schema.test.ts"
+    "test": "node --import ./src/lib/seo/__tests__/register-loader.mjs --test src/lib/seo/__tests__/schema.test.ts src/lib/__tests__/insights.test.ts",
+    "costs:export": "node scripts/export-costs.mjs",
+    "costs:seed": "node scripts/seed-costs.mjs"
   },
   "dependencies": {
     "@payments-lk/node": "^0.4.1",
@@ -17,6 +19,7 @@
     "nodemailer": "^10.3.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "recharts": "^3.11.3",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },

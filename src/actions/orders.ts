@@ -27,6 +27,7 @@ import {
   type PublicCouponSummary,
 } from "@/lib/coupons.server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin.server";
+import { snapshotOrderItemCosts } from "@/lib/cost.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   buildCheckoutDescription,
@@ -409,21 +410,26 @@ async function insertOrderItemsRows(
   orderId: string,
   verifiedLines: Awaited<ReturnType<typeof resolveAuthoritativeLines>>,
 ) {
-  const { error: itemsErr } = await supabase.from("order_items").insert(
-    verifiedLines.map((l) => ({
-      order_id: orderId,
-      product_id: l.product_id,
-      variant_id: l.variant_id,
-      product_slug: l.product_slug,
-      product_name: l.product_name,
-      stitching: l.stitching,
-      size: l.size,
-      unit_price: l.unit_price,
-      quantity: l.quantity,
-      image_url: l.image_url,
-    })),
-  );
+  const { data: insertedRows, error: itemsErr } = await supabase
+    .from("order_items")
+    .insert(
+      verifiedLines.map((l) => ({
+        order_id: orderId,
+        product_id: l.product_id,
+        variant_id: l.variant_id,
+        product_slug: l.product_slug,
+        product_name: l.product_name,
+        stitching: l.stitching,
+        size: l.size,
+        unit_price: l.unit_price,
+        quantity: l.quantity,
+        image_url: l.image_url,
+      })),
+    )
+    .select("id, product_id, variant_id, stitching");
   if (itemsErr) throw itemsErr;
+
+  await snapshotOrderItemCosts(supabase, orderId, insertedRows ?? []);
 }
 
 export async function placeOrderAction(rawInput: PlaceOrderInput): Promise<PlaceOrderResult> {

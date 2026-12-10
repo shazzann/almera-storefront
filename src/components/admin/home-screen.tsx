@@ -111,7 +111,7 @@ export function HomeScreen() {
       </div>
 
       <div className="mt-6">
-        <SalesChart days={summary.days} week={summary.week} />
+        <SalesChart days={summary.days} week={summary.week} onOpenInsights={() => go({ view: "insights" })} />
       </div>
 
       <LatestOrders orders={orders.slice(0, 4)} onAll={() => go({ view: "orders", filter: "all" })} />
@@ -119,7 +119,7 @@ export function HomeScreen() {
   );
 }
 
-function SalesChart({ days, week }: { days: ReturnType<typeof salesSummary>["days"]; week: number }) {
+function SalesChart({ days, week, onOpenInsights }: { days: ReturnType<typeof salesSummary>["days"]; week: number; onOpenInsights: () => void }) {
   const [selected, setSelected] = useState(days.length - 1);
   const max = Math.max(1, ...days.map((d) => d.total));
   const day = days[selected];
@@ -128,7 +128,12 @@ function SalesChart({ days, week }: { days: ReturnType<typeof salesSummary>["day
     <Card className="p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[0.95rem] font-semibold">Sales, last 7 days</h2>
-        <p className="text-[0.9rem] font-semibold tabular-nums">{formatLKR(week)}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-[0.9rem] font-semibold tabular-nums">{formatLKR(week)}</p>
+          <button onClick={onOpenInsights} className="text-[0.85rem] font-medium text-sage-deep underline underline-offset-4">
+            Insights
+          </button>
+        </div>
       </div>
       <p className="mt-1 text-[0.85rem] text-ink/60 tabular-nums" aria-live="polite">
         {day.date.toLocaleDateString("en-LK", { weekday: "long", day: "numeric", month: "short" })}: {formatLKR(day.total)} · {day.count} {day.count === 1 ? "order" : "orders"}

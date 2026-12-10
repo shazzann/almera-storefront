@@ -4,7 +4,7 @@ import Image from "@/components/image";
 import { useEffect, useRef, useState } from "react";
 import { ChevronIcon, CloseIcon, PlusIcon } from "@/components/icons";
 import { useAdmin } from "./admin-app";
-import { AddToHomeIcon, CameraIcon, ClockIcon, DownloadIcon, LayersIcon, LockIcon, SignOutIcon, StoreIcon } from "./admin-icons";
+import { AddToHomeIcon, CameraIcon, ClockIcon, DownloadIcon, LayersIcon, LockIcon, PercentIcon, SignOutIcon, StoreIcon } from "./admin-icons";
 import { describeActivity, downloadOrdersCsv, num, slugify, timeAgo, type CategoryRow } from "./lib";
 import { AdminSheet, Card, EmptyState, Field, StickyBar, SwitchRow, TopBar } from "./ui";
 
@@ -41,6 +41,16 @@ export function MoreScreen() {
       <TopBar title="more" subtitle={email} />
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4 pb-6">
         <Card className="divide-y divide-line">
+          <button onClick={() => go({ view: "promos" })} className={rowClass}>
+            <span className={iconClass}><PercentIcon className="size-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Promos & coupons</span>
+              <span className="block truncate text-[0.82rem] text-ink/60">
+                {data.coupons.filter((c) => c.is_active).length} active promo codes
+              </span>
+            </span>
+            <ChevronIcon className="size-4 opacity-40" />
+          </button>
           <button onClick={() => go({ view: "hero" })} className={rowClass}>
             <span className={iconClass}><StoreIcon className="size-5" /></span>
             <span className="min-w-0 flex-1">

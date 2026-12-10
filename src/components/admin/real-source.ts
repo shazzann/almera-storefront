@@ -16,6 +16,12 @@ import {
   upsertCouponAction,
   upsertProductAction,
 } from "@/actions/admin";
+import {
+  deleteOperatingExpenseAction,
+  getInsightsReportAction,
+  saveFinanceSettingsAction,
+  upsertOperatingExpenseAction,
+} from "@/actions/insights";
 import { optimizeImageForUpload } from "@/lib/image-optimizer";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AdminData, AdminSource, Coupon, CategoryRow, ProductPayload } from "./lib";
@@ -113,5 +119,17 @@ export const realSource: AdminSource = {
   },
   async signOut() {
     await getSupabaseBrowserClient()?.auth.signOut();
+  },
+  async loadInsights(params) {
+    return getInsightsReportAction(await token(), params);
+  },
+  async saveFinanceSettings(settings) {
+    return saveFinanceSettingsAction(await token(), settings);
+  },
+  async saveExpense(expense) {
+    return upsertOperatingExpenseAction(await token(), expense);
+  },
+  async deleteExpense(id) {
+    return deleteOperatingExpenseAction(await token(), id);
   },
 };

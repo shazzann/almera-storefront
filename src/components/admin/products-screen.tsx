@@ -122,12 +122,26 @@ export function ProductsScreen() {
   );
 }
 
+function productMarginPct(p: ProductRow): number | null {
+  const pairs: Array<{ price: number; cost: number }> = [];
+  if (p.price_unstitched != null && p.cost_unstitched != null && num(p.price_unstitched) > 0) {
+    pairs.push({ price: num(p.price_unstitched), cost: num(p.cost_unstitched) });
+  }
+  if (p.price_stitched != null && p.cost_stitched != null && num(p.price_stitched) > 0) {
+    pairs.push({ price: num(p.price_stitched), cost: num(p.cost_stitched) });
+  }
+  if (pairs.length === 0) return null;
+  const first = pairs[0];
+  return ((first.price - first.cost) / first.price) * 100;
+}
+
 function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock: () => void }) {
   const { data, go } = useAdmin();
   const colourCount = colourGroupOf(p, data.products).length;
   const state = stockState(p);
   const hidden = p.is_active === false;
   const editId = p.id ?? p.slug;
+  const marginPct = productMarginPct(p);
 
   return (
     <div className="flex overflow-hidden rounded-[1.25rem] border border-line bg-ivory">
@@ -142,6 +156,23 @@ function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock:
           <span className="line-clamp-2 leading-snug font-medium">{p.name}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[0.92rem] font-semibold tabular-nums">{formatLKR(fromPrice(p))}</span>
+            {marginPct !== null ? (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[0.72rem] font-semibold tabular-nums ${
+                  marginPct >= 35
+                    ? "bg-sage-soft text-sage-deep"
+                    : marginPct >= 15
+                      ? "bg-gold/18 text-gold-deep"
+                      : "bg-[#a5432f]/12 text-[#a5432f]"
+                }`}
+              >
+                {marginPct.toFixed(0)}% margin
+              </span>
+            ) : (
+              <span className="rounded-full bg-mist px-2 py-0.5 text-[0.72rem] font-medium text-ink/55">
+                No cost
+              </span>
+            )}
             {p.is_featured && <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[0.72rem] font-medium text-sage-deep">Show first</span>}
             {colourCount > 1 && <span className="rounded-full border border-line px-2 py-0.5 text-[0.72rem] font-medium text-ink/70">{colourCount} colours</span>}
           </span>
