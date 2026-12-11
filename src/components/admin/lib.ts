@@ -309,9 +309,9 @@ export function timeAgo(iso: string) {
 
 export function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return "good morning";
-  if (h < 17) return "good afternoon";
-  return "good evening";
+  if (h < 12) return "Good Morning";
+  if (h < 17) return "Good Afternoon";
+  return "Good Evening";
 }
 
 export function todayLabel() {
@@ -356,9 +356,9 @@ export function stockRows(p: ProductRow) {
   const stitched =
     p.price_stitched != null
       ? sizes.map((size) => ({
-          size,
-          qty: num(variants.find((v) => v.stitching === "stitched" && v.size === size)?.stock),
-        }))
+        size,
+        qty: num(variants.find((v) => v.stitching === "stitched" && v.size === size)?.stock),
+      }))
       : [];
   return { unstitched, stitched };
 }

@@ -46,12 +46,12 @@ export function CategoryRail({ heading, categories }: { heading: ReactNode; cate
       <div
         ref={rail}
         onScroll={update}
-        className="no-scrollbar mt-8 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto scroll-px-4 px-4 sm:gap-6 sm:scroll-px-8 sm:px-8 xl:scroll-px-[calc((100%-80rem)/2+2rem)] xl:px-[calc((100%-80rem)/2+2rem)]"
+        className="no-scrollbar mt-7 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-4 px-4 pt-1 pb-2 sm:gap-6 sm:scroll-px-8 sm:px-8 xl:scroll-px-[calc((100%-80rem)/2+2rem)] xl:px-[calc((100%-80rem)/2+2rem)]"
       >
         {categories.map((c) => (
           <Link key={c.slug} href={`/shop/${c.slug}`} className="group w-[28vw] shrink-0 snap-start sm:w-56">
-            <div className="arch relative aspect-[3/4] overflow-hidden bg-sage-soft">
-              {c.image && <Image src={c.image} alt="" fill sizes="(min-width: 640px) 224px, 28vw" className="object-cover transition duration-[1.4s] ease-[var(--ease-out-soft)] group-hover:scale-105" />}
+            <div className="arch isolate relative aspect-[3/4] overflow-hidden bg-sage-soft">
+              {c.image && <Image src={c.image} alt="" fill sizes="(min-width: 640px) 224px, 28vw" className="object-cover transition-transform duration-[1.4s] ease-[var(--ease-out-soft)] will-change-transform group-hover:scale-105" />}
             </div>
             <h3 className="display mt-3 text-center text-[1.15rem] leading-[1.05] group-hover:text-sage-deep sm:mt-4 sm:text-3xl">{c.name}</h3>
           </Link>
