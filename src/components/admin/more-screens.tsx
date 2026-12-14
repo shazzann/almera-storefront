@@ -20,7 +20,7 @@ const ROW_SHAKE: Keyframe[] = [
 ];
 
 export function MoreScreen() {
-  const { data, email, go, source, toast } = useAdmin();
+  const { data, email, role, go, source, toast } = useAdmin();
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
 
@@ -38,7 +38,7 @@ export function MoreScreen() {
 
   return (
     <>
-      <TopBar title="more" subtitle={email} />
+      <TopBar title="more" subtitle={`${email} · ${role === "admin" ? "Admin" : "Staff"}`} />
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4 pb-6">
         <Card className="divide-y divide-line">
           <button onClick={() => go({ view: "promos" })} className={rowClass}>

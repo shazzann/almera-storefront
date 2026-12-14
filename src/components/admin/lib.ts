@@ -1,4 +1,5 @@
 import { FREE_SIZE, formatLKR, SIZES, type GallerySettings, type HeroSettings } from "@/lib/catalog";
+import type { ConsoleRole } from "@/lib/admin-config";
 import { COD_MIN_DEPOSIT, getCodBalanceDue, requiresCodDeposit } from "@/lib/cod-deposit";
 import type {
   ExpenseCategory,
@@ -186,7 +187,7 @@ export type OrderStatus =
 
 /** Everything the console needs from the outside world, so screens never touch the server directly. */
 export type AdminSource = {
-  open(): Promise<{ ok: true; email: string; data: AdminData } | { ok: false; error: string }>;
+  open(): Promise<{ ok: true; email: string; role: ConsoleRole; data: AdminData } | { ok: false; error: string }>;
   load(): Promise<AdminData>;
   saveProduct(payload: ProductPayload): Promise<unknown>;
   setOrderStatus(orderId: string, next: OrderStatus): Promise<unknown>;

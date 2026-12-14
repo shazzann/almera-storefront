@@ -11,7 +11,7 @@ import { resetProductCategory } from "./products-screen";
 import { Card, IconButton, SectionTitle } from "./ui";
 
 export function HomeScreen() {
-  const { data, go, refresh, refreshing } = useAdmin();
+  const { data, canViewInsights, go, refresh, refreshing } = useAdmin();
   const { orders, products } = data;
   const summary = useMemo(() => salesSummary(orders), [orders]);
 
@@ -111,7 +111,7 @@ export function HomeScreen() {
       </div>
 
       <div className="mt-6">
-        <SalesChart days={summary.days} week={summary.week} onOpenInsights={() => go({ view: "insights" })} />
+        <SalesChart days={summary.days} week={summary.week} onOpenInsights={canViewInsights ? () => go({ view: "insights" }) : undefined} />
       </div>
 
       <LatestOrders orders={orders.slice(0, 4)} onAll={() => go({ view: "orders", filter: "all" })} />
@@ -119,7 +119,7 @@ export function HomeScreen() {
   );
 }
 
-function SalesChart({ days, week, onOpenInsights }: { days: ReturnType<typeof salesSummary>["days"]; week: number; onOpenInsights: () => void }) {
+function SalesChart({ days, week, onOpenInsights }: { days: ReturnType<typeof salesSummary>["days"]; week: number; onOpenInsights?: () => void }) {
   const [selected, setSelected] = useState(days.length - 1);
   const max = Math.max(1, ...days.map((d) => d.total));
   const day = days[selected];
@@ -130,9 +130,11 @@ function SalesChart({ days, week, onOpenInsights }: { days: ReturnType<typeof sa
         <h2 className="text-[0.95rem] font-semibold">Sales, last 7 days</h2>
         <div className="flex items-center gap-3">
           <p className="text-[0.9rem] font-semibold tabular-nums">{formatLKR(week)}</p>
-          <button onClick={onOpenInsights} className="text-[0.85rem] font-medium text-sage-deep underline underline-offset-4">
-            Insights
-          </button>
+          {onOpenInsights && (
+            <button onClick={onOpenInsights} className="text-[0.85rem] font-medium text-sage-deep underline underline-offset-4">
+              Insights
+            </button>
+          )}
         </div>
       </div>
       <p className="mt-1 text-[0.85rem] text-ink/60 tabular-nums" aria-live="polite">

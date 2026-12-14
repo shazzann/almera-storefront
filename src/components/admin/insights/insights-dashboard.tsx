@@ -37,7 +37,7 @@ const INSIGHTS_TABS: { key: InsightsTab; label: string }[] = [
 ];
 
 export function InsightsDashboard() {
-  const { source, toast, go } = useAdmin();
+  const { source, toast, go, canViewInsights } = useAdmin();
   const initialCustom = applyCustomShortcut("last_30");
 
   const [preset, setPreset] = useState<DatePreset>("month");
@@ -53,6 +53,7 @@ export function InsightsDashboard() {
   const [showUncosted, setShowUncosted] = useState(false);
 
   const fetchInsights = useCallback(async () => {
+    if (!canViewInsights) return;
     setLoading(true);
     setError(null);
     try {
@@ -69,7 +70,7 @@ export function InsightsDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [source, preset, anchorDate, customStart, customEnd, scope]);
+  }, [canViewInsights, source, preset, anchorDate, customStart, customEnd, scope]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -92,6 +93,8 @@ export function InsightsDashboard() {
   }
 
   const report = payload?.report;
+
+  if (!canViewInsights) return null;
 
   return (
     <>

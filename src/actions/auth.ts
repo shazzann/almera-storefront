@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { ADDRESS_COLUMNS, linkGuestOrders } from "@/lib/account.server";
+import { getConsoleRoleForUser } from "@/lib/admin-auth.server";
 import { getCurrentUser, requireUser } from "@/lib/auth.server";
 import { DISTRICTS } from "@/lib/catalog";
 import { getSiteUrl, isEmailConfigured, sendEmail } from "@/lib/email/mailer.server";
@@ -157,7 +158,13 @@ export async function signInAction(rawInput: z.input<typeof signInSchema>): Prom
   }
 
   await linkGuestOrders(data.user);
-  return { ok: true, redirectUrl: safeNextPath(parsed.data.next) };
+  const consoleRole = parsed.data.next ? null : await getConsoleRoleForUser(data.user.id);
+  const nextPath = parsed.data.next
+    ? safeNextPath(parsed.data.next)
+    : consoleRole
+      ? "/admin"
+      : "/account";
+  return { ok: true, redirectUrl: nextPath };
 }
 
 export async function signInWithGoogleAction(nextUrl?: string | null): Promise<AuthResult> {

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminClient } from "@/components/admin/admin-client";
-import { isAdminEmail } from "@/lib/admin-config";
+import { getConsoleRoleForUser } from "@/lib/admin-auth.server";
 import { getCurrentUser } from "@/lib/auth.server";
 
 export const metadata: Metadata = {
@@ -23,7 +23,8 @@ export default async function AdminPage() {
     redirect("/account/login?next=/admin");
   }
 
-  if (!isAdminEmail(user.email)) {
+  const role = await getConsoleRoleForUser(user.id);
+  if (!role) {
     redirect("/");
   }
 

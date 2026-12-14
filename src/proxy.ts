@@ -1,6 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAdminEmail } from "@/lib/admin-config";
 import { categories as defaultCategories } from "@/lib/catalog";
 import { SITE_HOST, SITE_URL } from "@/lib/seo/config";
 import {
@@ -249,6 +248,16 @@ export async function proxy(request: NextRequest) {
     return applySeoHeaders(response);
   };
 
+  const hasConsoleRole = async (userId: string): Promise<boolean> => {
+    const { data: rows, error } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .in("role", ["admin", "staff"])
+      .limit(1);
+    return !error && Array.isArray(rows) && rows.length > 0;
+  };
+
   if (path === "/admin" || path.startsWith("/admin/")) {
     const {
       data: { user },
@@ -260,7 +269,7 @@ export async function proxy(request: NextRequest) {
       return applySeoHeaders(NextResponse.redirect(loginUrl));
     }
 
-    if (!isAdminEmail(user.email)) {
+    if (!(await hasConsoleRole(user.id))) {
       return applySeoHeaders(NextResponse.redirect(new URL("/", request.url)));
     }
   }
@@ -285,8 +294,8 @@ export async function proxy(request: NextRequest) {
         return applySeoHeaders(NextResponse.redirect(loginUrl));
       }
 
-      // The admin has no customer dashboard, only the admin console.
-      if (isAdminEmail(user.email)) {
+      // Admins and staff use the admin console rather than the customer dashboard.
+      if (await hasConsoleRole(user.id)) {
         return redirectTo("/admin");
       }
     } else if (path === "/account/login" || path === "/account/signup") {
@@ -296,7 +305,7 @@ export async function proxy(request: NextRequest) {
       } = await supabase.auth.getUser();
 
       if (user) {
-        return redirectTo(isAdminEmail(user.email) ? "/admin" : "/account");
+        return redirectTo((await hasConsoleRole(user.id)) ? "/admin" : "/account");
       }
     }
   }

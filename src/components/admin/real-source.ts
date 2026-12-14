@@ -37,7 +37,14 @@ async function token() {
 export const realSource: AdminSource = {
   async open() {
     const result = await openAdminConsoleAction(await token());
-    if (result.ok) return { ok: true, email: result.email, data: result.data as unknown as AdminData };
+    if (result.ok) {
+      return {
+        ok: true,
+        email: result.email,
+        role: result.role,
+        data: result.data as unknown as AdminData,
+      };
+    }
     return { ok: false, error: result.error ?? "This account can't open the admin console." };
   },
   async load() {

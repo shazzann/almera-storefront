@@ -1,15 +1,43 @@
 import "server-only";
-import { ADMIN_EMAIL, isAdminEmail } from "@/lib/admin-config";
+import { resolveHighestConsoleRole, type ConsoleRole } from "@/lib/admin-config";
 import { getSupabaseAdmin, isSupabaseAdminConfigured } from "@/lib/supabase/admin.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const SOLE_ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim().toLowerCase() || ADMIN_EMAIL;
-
-export async function assertAdmin(accessToken?: string | null): Promise<{
+export type ConsoleSession = {
   userId: string;
   email: string;
+  role: ConsoleRole;
   mode: "supabase";
-}> {
+};
+
+function parseEnvEmailSet(raw?: string): Set<string> {
+  if (!raw) return new Set();
+  return new Set(
+    raw
+      .split(",")
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+export async function getConsoleRoleForUser(
+  userId: string,
+  accessToken?: string | null,
+): Promise<ConsoleRole | null> {
+  if (!isSupabaseAdminConfigured()) return null;
+  const supabase = getSupabaseAdmin(accessToken);
+  const { data: roleRows, error } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .in("role", ["admin", "staff"]);
+  if (error || !roleRows) return null;
+  return resolveHighestConsoleRole(roleRows);
+}
+
+export async function assertConsoleAccess(
+  accessToken?: string | null,
+): Promise<ConsoleSession> {
   if (!isSupabaseAdminConfigured()) {
     throw new Error("Server configuration error: Supabase admin credentials are not configured.");
   }
@@ -37,30 +65,29 @@ export async function assertAdmin(accessToken?: string | null): Promise<{
   }
 
   if (!user) {
-    throw new Error("Unauthorized: Sign in with the Almera admin account.");
+    throw new Error("Unauthorized: Sign in with an authorized Almera account.");
   }
 
   const userEmail = (user.email ?? "").trim().toLowerCase();
-  if (!isAdminEmail(userEmail)) {
-    throw new Error(`Forbidden: Only ${SOLE_ADMIN_EMAIL} is authorized as admin.`);
+  const role = await getConsoleRoleForUser(user.id, accessToken);
+
+  if (!role) {
+    throw new Error("Forbidden: Admin or staff role required in user_roles.");
   }
 
-  const supabase = getSupabaseAdmin(accessToken);
-
-  // Verify role in public.user_roles (fail closed on error or missing row)
-  const { data: roleRow, error: roleErr } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .eq("role", "admin")
-    .maybeSingle();
-
-  if (roleErr || !roleRow) {
-    throw new Error("Forbidden: Admin role required in user_roles.");
+  if (role === "admin") {
+    const allowedAdmins = new Set([
+      ...parseEnvEmailSet(process.env.ADMIN_EMAILS),
+      ...parseEnvEmailSet(process.env.ADMIN_EMAIL),
+    ]);
+    if (allowedAdmins.size > 0 && !allowedAdmins.has(userEmail)) {
+      throw new Error("Forbidden: Account is not listed in ADMIN_EMAILS.");
+    }
   }
 
   // Enforce AAL2 (TOTP Multi-Factor Authentication) when ENFORCE_ADMIN_MFA="true"
   if (process.env.ENFORCE_ADMIN_MFA === "true" && accessToken) {
+    const supabase = getSupabaseAdmin(accessToken);
     const { data: claims } = await supabase.auth.getClaims(accessToken);
     if (claims?.claims?.aal !== "aal2") {
       throw new Error("Admin access requires multi-factor authentication (AAL2).");
@@ -70,8 +97,17 @@ export async function assertAdmin(accessToken?: string | null): Promise<{
   return {
     userId: user.id,
     email: userEmail,
+    role,
     mode: "supabase",
   };
+}
+
+export async function assertAdmin(accessToken?: string | null): Promise<ConsoleSession> {
+  const session = await assertConsoleAccess(accessToken);
+  if (session.role !== "admin") {
+    throw new Error("Forbidden: Admin access is required.");
+  }
+  return session;
 }
 
 export async function logAuditEvent(params: {

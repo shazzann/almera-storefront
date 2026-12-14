@@ -233,7 +233,7 @@ const clone = () => structuredClone({ ...data, financeSettings });
 export const previewSource: AdminSource = {
   async open() {
     await pause();
-    return { ok: true, email: "preview@almera.lk", data: clone() };
+    return { ok: true, email: "preview@almera.lk", role: "admin", data: clone() };
   },
   async load() {
     await pause();

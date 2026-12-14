@@ -2,7 +2,8 @@
 
 import { after } from "next/server";
 import { z } from "zod";
-import { assertAdmin, logAuditEvent } from "@/lib/admin-auth.server";
+import { assertConsoleAccess, logAuditEvent } from "@/lib/admin-auth.server";
+import type { ConsoleRole } from "@/lib/admin-config";
 import { notifyCodDepositReceived, notifyOrderStatus } from "@/lib/email/notifications.server";
 import { refreshCategoriesCache, refreshGalleryCache, refreshHeroCache, revalidateCatalogCache } from "@/lib/cache-invalidation.server";
 import {
@@ -59,21 +60,26 @@ async function resolveColourGroup(supabase: ReturnType<typeof getSupabaseAdmin>,
 
 /** One call for sign-in check and data, because the browser runs server actions one at a time. */
 export async function openAdminConsoleAction(accessToken?: string | null) {
-  let email: string;
+  let session: Awaited<ReturnType<typeof assertConsoleAccess>>;
   try {
-    email = (await assertAdmin(accessToken)).email;
+    session = await assertConsoleAccess(accessToken);
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : "Unauthorized" };
   }
-  return { ok: true as const, email, data: await loadDashboardData(accessToken) };
+  return {
+    ok: true as const,
+    email: session.email,
+    role: session.role,
+    data: await loadDashboardData(accessToken, session.role),
+  };
 }
 
 export async function getAdminDashboardDataAction(accessToken?: string | null) {
-  await assertAdmin(accessToken);
-  return loadDashboardData(accessToken);
+  const session = await assertConsoleAccess(accessToken);
+  return loadDashboardData(accessToken, session.role);
 }
 
-async function loadDashboardData(accessToken?: string | null) {
+async function loadDashboardData(accessToken?: string | null, role: ConsoleRole = "admin") {
   const frontendCategoryRows = buildFrontendCategoryRows();
   const supabase = getSupabaseAdmin(accessToken);
   const readCategories = () => supabase.from("categories").select("*").order("sort_order", { ascending: true });
@@ -95,7 +101,9 @@ async function loadDashboardData(accessToken?: string | null) {
     supabase.from("site_settings").select("value").eq("key", "gallery").maybeSingle(),
     supabase.from("product_costs").select("product_id, cost_unstitched, cost_stitched"),
     supabase.from("product_variant_costs").select("variant_id, cost_override"),
-    supabase.from("finance_settings").select("*").eq("id", 1).maybeSingle(),
+    role === "admin"
+      ? supabase.from("finance_settings").select("*").eq("id", 1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   // Seed any missing storefront categories, without overwriting edits made in the console
@@ -231,7 +239,7 @@ export async function upsertProductAction(
     variant_cost_overrides?: Record<string, number | null>;
   },
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
   const colourGroup = payload.colour_of ? await resolveColourGroup(supabase, payload.colour_of) : null;
 
@@ -456,7 +464,7 @@ export async function deleteProductAction(
   accessToken: string | null | undefined,
   productId: string,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
 
   const { data, error } = await supabase
@@ -528,7 +536,7 @@ export async function updateOrderStatusAction(
       | "processing_failed";
   },
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
   const { data: order, error: fetchErr } = await supabase
     .from("orders")
@@ -637,7 +645,7 @@ export async function recordBankDepositAction(
     confirmOrder?: boolean;
   },
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
   const { data: order } = await supabase
     .from("orders")
@@ -727,7 +735,7 @@ export async function refundOrderAction(
     reason: string;
   },
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
   const { data: order } = await supabase
     .from("orders")
@@ -845,7 +853,7 @@ export async function upsertCouponAction(
   accessToken: string | null | undefined,
   rawPayload: z.input<typeof couponInputSchema>,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const payload = couponInputSchema.parse(rawPayload);
   const supabase = getSupabaseAdmin(accessToken);
 
@@ -901,7 +909,7 @@ export async function deleteCouponAction(
   accessToken: string | null | undefined,
   couponIdOrCode: string,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const supabase = getSupabaseAdmin(accessToken);
 
   const identifier = couponIdOrCode?.trim();
@@ -962,7 +970,7 @@ export async function upsertCategoryAction(
   accessToken: string | null | undefined,
   rawPayload: z.input<typeof categoryInputSchema>,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const payload = categoryInputSchema.parse(rawPayload);
   const supabase = getSupabaseAdmin(accessToken);
 
@@ -1018,7 +1026,7 @@ export async function reorderCategoriesAction(
   accessToken: string | null | undefined,
   rawSlugs: string[],
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const slugs = z.array(z.string().trim().min(2).max(50)).min(1).max(200).parse(rawSlugs);
   const supabase = getSupabaseAdmin(accessToken);
 
@@ -1051,7 +1059,7 @@ export async function updateHeroAction(
   accessToken: string | null | undefined,
   rawPayload: z.input<typeof heroInputSchema>,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const value = heroInputSchema.parse(rawPayload);
   const supabase = getSupabaseAdmin(accessToken);
 
@@ -1088,7 +1096,7 @@ export async function updateGalleryAction(
   accessToken: string | null | undefined,
   rawPayload: z.input<typeof galleryInputSchema>,
 ) {
-  const admin = await assertAdmin(accessToken);
+  const admin = await assertConsoleAccess(accessToken);
   const value = galleryInputSchema.parse(rawPayload);
   const supabase = getSupabaseAdmin(accessToken);
 
@@ -1117,7 +1125,7 @@ export async function uploadProductImageAction(
   formData: FormData,
 ): Promise<{ ok: boolean; url?: string; error?: string }> {
   try {
-    await assertAdmin(accessToken);
+    await assertConsoleAccess(accessToken);
     const file = formData.get("file");
     const rawFolder = String(formData.get("folder") || "products");
     const folder = rawFolder.replace(/[^a-zA-Z0-9_-]/g, "") || "products";

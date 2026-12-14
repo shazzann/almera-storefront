@@ -14,7 +14,7 @@ import {
   type Product,
 } from "@/lib/catalog";
 import { cart, totals, useCart } from "@/lib/cart";
-import { isAdminEmail } from "@/lib/admin-config";
+import { resolveHighestConsoleRole, type ConsoleRole } from "@/lib/admin-config";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { WardrobeMark, Wordmark } from "./brand";
 import {
@@ -69,16 +69,18 @@ function AnnouncementBar() {
 
 function AccountLink({
   currentUser,
+  isConsoleUser = false,
   className = "",
 }: {
   currentUser: { id: string; email?: string } | null;
+  isConsoleUser?: boolean;
   className?: string;
 }) {
   return (
     <Link
-      href={!currentUser ? "/account/login" : isAdminEmail(currentUser.email) ? "/admin" : "/account"}
+      href={!currentUser ? "/account/login" : isConsoleUser ? "/admin" : "/account"}
       className={`relative grid size-11 place-items-center rounded-full hover:bg-ivory ${className}`}
-      aria-label={!currentUser ? "Sign in" : isAdminEmail(currentUser.email) ? "Admin console" : "My account"}
+      aria-label={!currentUser ? "Sign in" : isConsoleUser ? "Admin console" : "My account"}
       title={
         currentUser
           ? currentUser.email
@@ -109,21 +111,47 @@ export function Header({
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ id: string; email?: string } | null>(null);
+  const [consoleRole, setConsoleRole] = useState<ConsoleRole | null>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
+    let active = true;
+    const syncConsoleRole = async (userId?: string | null) => {
+      if (!userId) {
+        if (active) setConsoleRole(null);
+        return;
+      }
+      const { data: roleRows, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .in("role", ["admin", "staff"]);
+      if (active) {
+        setConsoleRole(!error ? resolveHighestConsoleRole(roleRows) : null);
+      }
+    };
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) setCurrentUser({ id: user.id, email: user.email });
+      if (!active) return;
+      if (user) {
+        setCurrentUser({ id: user.id, email: user.email });
+        void syncConsoleRole(user.id);
+      }
     });
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setCurrentUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
+      if (!active) return;
+      const nextUser = session?.user ? { id: session.user.id, email: session.user.email } : null;
+      setCurrentUser(nextUser);
+      void syncConsoleRole(nextUser?.id);
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -162,7 +190,7 @@ export function Header({
             >
               <MenuIcon />
             </button>
-            <AccountLink currentUser={currentUser} className="lg:hidden" />
+            <AccountLink currentUser={currentUser} isConsoleUser={Boolean(consoleRole)} className="lg:hidden" />
             <nav className="hidden h-full items-center gap-7 lg:flex" aria-label="Main">
               <Link
                 href="/shop"
@@ -252,7 +280,7 @@ export function Header({
             >
               Our story
             </Link>
-            {isAdminEmail(currentUser?.email) && (
+            {Boolean(consoleRole) && (
               <Link
                 href="/admin"
                 className="mr-3 hidden rounded-full border border-gold/50 bg-gold/15 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.16em] uppercase text-gold-deep transition hover:border-gold hover:bg-gold/25 lg:block"
@@ -267,7 +295,7 @@ export function Header({
             >
               <SearchIcon />
             </button>
-            <AccountLink currentUser={currentUser} className="hidden lg:grid" />
+            <AccountLink currentUser={currentUser} isConsoleUser={Boolean(consoleRole)} className="hidden lg:grid" />
             <button
               onClick={cart.open}
               className="relative grid size-11 place-items-center rounded-full hover:bg-ivory"
@@ -289,7 +317,7 @@ export function Header({
           <div className="mb-4 pt-1">
             {currentUser ? (
               <Link
-                href={isAdminEmail(currentUser.email) ? "/admin" : "/account"}
+                href={Boolean(consoleRole) ? "/admin" : "/account"}
                 onNavigate={closeMenu}
                 className="flex items-center justify-between rounded-2xl bg-sage-soft/60 p-3 text-charcoal transition-colors hover:bg-sage-soft"
               >
@@ -299,7 +327,7 @@ export function Header({
                   </span>
                   <div className="truncate">
                     <span className="block font-medium text-xs tracking-wide">
-                      {isAdminEmail(currentUser.email) ? "Admin Console" : "My Account"}
+                      {Boolean(consoleRole) ? "Admin Console" : "My Account"}
                     </span>
                     <span className="block truncate font-mono text-[11px] text-ink/65">
                       {currentUser.email}

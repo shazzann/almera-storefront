@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { WardrobeMark } from "@/components/brand";
+import { canAccessInsights, type ConsoleRole } from "@/lib/admin-config";
 import { DEFAULT_GALLERY, DEFAULT_HERO } from "@/lib/catalog";
 import { BoxIcon, HomeIcon, InsightsIcon, MoreIcon, OrdersIcon } from "./admin-icons";
 import { GalleryEditor } from "./gallery-editor";
@@ -26,6 +27,8 @@ type AdminCtx = {
   source: AdminSource;
   data: AdminData;
   email: string;
+  role: ConsoleRole;
+  canViewInsights: boolean;
   refreshing: boolean;
   refresh: () => Promise<void>;
   /** Runs a change, reloads the data and reports the result. Resolves to whether it worked. */
@@ -66,6 +69,7 @@ export function AdminApp({ source }: { source: AdminSource }) {
   const [status, setStatus] = useState<"loading" | "ready" | "denied" | "failed">("loading");
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<ConsoleRole>("staff");
   const [data, setData] = useState<AdminData>(EMPTY);
   const [refreshing, setRefreshing] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -100,6 +104,7 @@ export function AdminApp({ source }: { source: AdminSource }) {
         return;
       }
       setEmail(opened.email);
+      setRole(opened.role);
       setData(opened.data);
       lastLoad.current = Date.now();
       setStatus("ready");
@@ -125,16 +130,23 @@ export function AdminApp({ source }: { source: AdminSource }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
+  const canViewInsights = canAccessInsights(role);
+  const visibleTabs = useMemo(
+    () => TABS.filter((t) => t.view !== "insights" || canViewInsights),
+    [canViewInsights],
+  );
+
   const go = useCallback((next: NavParams) => {
+    const requestedView = next.view === "insights" && !canViewInsights ? "home" : next.view;
     const qs = new URLSearchParams();
-    if (next.view && next.view !== "home") qs.set("view", next.view);
+    if (requestedView && requestedView !== "home") qs.set("view", requestedView);
     if (next.id) qs.set("id", next.id);
     if (next.filter) qs.set("filter", next.filter);
     const query = qs.toString();
     pushed.current += 1;
     window.history.pushState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
     window.scrollTo(0, 0);
-  }, []);
+  }, [canViewInsights]);
 
   const back = useCallback(
     (fallback: NavParams) => {
@@ -164,8 +176,8 @@ export function AdminApp({ source }: { source: AdminSource }) {
   );
 
   const ctx = useMemo<AdminCtx>(
-    () => ({ source, data, email, refreshing, refresh, run, toast, go, back, filter }),
-    [source, data, email, refreshing, refresh, run, toast, go, back, filter],
+    () => ({ source, data, email, role, canViewInsights, refreshing, refresh, run, toast, go, back, filter }),
+    [source, data, email, role, canViewInsights, refreshing, refresh, run, toast, go, back, filter],
   );
 
   if (status === "loading") return <LoadingScreen />;
@@ -189,8 +201,9 @@ export function AdminApp({ source }: { source: AdminSource }) {
     );
   }
 
-  const activeTab = TABS.find((t) => (t.owns as readonly string[]).includes(view))?.view ?? "home";
-  const fullScreen = FULL_SCREEN.includes(view);
+  const safeView = view === "insights" && !canViewInsights ? "home" : view;
+  const activeTab = visibleTabs.find((t) => (t.owns as readonly string[]).includes(safeView))?.view ?? "home";
+  const fullScreen = FULL_SCREEN.includes(safeView);
   const todoCount = data.orders.filter(ORDER_FILTERS[0].test).length;
 
   return (
@@ -198,7 +211,7 @@ export function AdminApp({ source }: { source: AdminSource }) {
       <div className="min-h-dvh lg:pl-56">
         <nav aria-label="Admin" className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-line bg-ivory px-3 py-5 lg:flex">
           <p className="display px-3 pb-6 text-3xl text-ink">almera</p>
-          {TABS.map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.view}
               onClick={() => go({ view: t.view })}
@@ -212,21 +225,21 @@ export function AdminApp({ source }: { source: AdminSource }) {
           ))}
         </nav>
 
-        <div key={`${view}:${id ?? ""}`}>
-          <Screen view={view} id={id} />
+        <div key={`${safeView}:${id ?? ""}`}>
+          <Screen view={safeView} id={id} />
         </div>
 
         {!fullScreen && (
           <>
             <div className="h-24 lg:hidden" aria-hidden />
             <nav aria-label="Admin" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-              <div className="mx-auto grid max-w-lg grid-cols-5">
-                {TABS.map((t) => {
+              <div className={`mx-auto grid max-w-lg ${visibleTabs.length === 4 ? "grid-cols-4" : "grid-cols-5"}`}>
+                {visibleTabs.map((t) => {
                   const on = activeTab === t.view;
                   return (
                     <button
                       key={t.view}
-                      onClick={() => !on || view !== t.view ? go({ view: t.view }) : window.scrollTo({ top: 0, behavior: "smooth" })}
+                      onClick={() => !on || safeView !== t.view ? go({ view: t.view }) : window.scrollTo({ top: 0, behavior: "smooth" })}
                       aria-current={on ? "page" : undefined}
                       className="flex min-h-[4.25rem] flex-col items-center justify-center gap-1"
                     >
