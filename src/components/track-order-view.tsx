@@ -285,6 +285,8 @@ export function TrackOrderView() {
                     <dd className="font-semibold">{COD_DEPOSIT_BANK.accountName}</dd>
                     <dt className="text-ink/60">Account number</dt>
                     <dd className="font-mono font-semibold">{COD_DEPOSIT_BANK.accountNumber}</dd>
+                    <dt className="text-ink/60">Branch</dt>
+                    <dd className="font-semibold">{COD_DEPOSIT_BANK.branch}</dd>
                     <dt className="text-ink/60">Reference</dt>
                     <dd className="font-mono font-semibold">{order.order_number}</dd>
                   </dl>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
+  FREE_SIZE,
   SIZES,
   STITCHING_FEE,
   formatLKR,
@@ -21,11 +22,19 @@ const subscribeToNothing = () => () => {};
 
 export function ProductPurchase({ product: p }: { product: Product }) {
   const inBrowser = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const productSizes = p.sizes && p.sizes.length > 0 ? p.sizes : SIZES;
+  const isFreeSizeOnly = productSizes.length === 1 && productSizes[0] === FREE_SIZE;
+  const isDenimChart = productSizes.some((s) => /^\d+$/.test(s));
+
   const options = stitchingOptions(p);
   const initialOption =
     options.find((o) => getOptionStock(p, o) > 0) ?? options[0] ?? "stitched";
   const [stitching, setStitching] = useState<Stitching>(initialOption);
-  const [size, setSize] = useState<Size | null>(null);
+  const [size, setSize] = useState<Size | null>(
+    productSizes.length === 1 && getOptionStock(p, "stitched", productSizes[0]) > 0
+      ? productSizes[0]
+      : null,
+  );
   const [sizeError, setSizeError] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [added, setAdded] = useState(false);
@@ -38,7 +47,14 @@ export function ProductPurchase({ product: p }: { product: Product }) {
   if (shownSlug !== p.slug) {
     setShownSlug(p.slug);
     setStitching(options.includes(stitching) && getOptionStock(p, stitching) > 0 ? stitching : initialOption);
-    setSize(size && (p.sizes ?? SIZES).includes(size) && getOptionStock(p, "stitched", size) > 0 ? size : null);
+    const preservedSize =
+      size && productSizes.includes(size) && getOptionStock(p, "stitched", size) > 0 ? size : null;
+    setSize(
+      preservedSize ??
+        (productSizes.length === 1 && getOptionStock(p, "stitched", productSizes[0]) > 0
+          ? productSizes[0]
+          : null),
+    );
     setSizeError(false);
     setAdded(false);
   }
@@ -89,8 +105,6 @@ export function ProductPurchase({ product: p }: { product: Product }) {
       ? "Added to bag"
       : `Add to bag · ${formatLKR(price)}`;
 
-  const isDenimChart = (p.sizes ?? SIZES).some((s) => /^\d+$/.test(s));
-
   return (
     <div>
       <div className="flex items-baseline gap-3">
@@ -100,7 +114,7 @@ export function ProductPurchase({ product: p }: { product: Product }) {
       {activeStock > 0 && activeStock <= 3 && (
         <p className="mt-2 flex items-center gap-2 text-sm font-medium text-gold-deep">
           <span className="size-1.5 animate-pulse rounded-full bg-gold" /> Only {activeStock} left
-          {needsSize && size ? ` in size ${size}` : ""}
+          {needsSize && size && size !== FREE_SIZE ? ` in size ${size}` : ""}
         </p>
       )}
 
@@ -164,16 +178,28 @@ export function ProductPurchase({ product: p }: { product: Product }) {
               Size guide
             </button>
           </div>
-          <div className={`grid gap-2 ${(p.sizes ?? SIZES).length === 4 ? "grid-cols-4" : "grid-cols-5"}`}>
-            {(p.sizes ?? SIZES).map((s) => {
+          <div
+            className={
+              productSizes.length === 1
+                ? "flex flex-wrap gap-2"
+                : `grid gap-2 ${productSizes.length === 4 ? "grid-cols-4" : "grid-cols-5"}`
+            }
+          >
+            {productSizes.map((s) => {
               const sStock = getOptionStock(p, "stitched", s);
               const sOut = sStock <= 0;
               const selected = size === s && !sOut;
               return (
                 <label
                   key={s}
-                  title={sOut ? `Size ${s} is sold out` : `${sStock} in stock`}
+                  title={
+                    sOut
+                      ? `${s === FREE_SIZE ? FREE_SIZE : `Size ${s}`} is sold out`
+                      : `${sStock} in stock`
+                  }
                   className={`relative grid min-h-12 place-items-center rounded-xl border text-sm font-semibold transition ${
+                    productSizes.length === 1 ? "px-6" : ""
+                  } ${
                     sOut
                       ? "cursor-not-allowed border-line bg-mist/40 text-ink/35 line-through"
                       : selected
@@ -261,7 +287,7 @@ export function ProductPurchase({ product: p }: { product: Product }) {
         createPortal(
           <Sheet open={guideOpen} onClose={closeGuide} side="bottom" title="size guide">
             <div className="px-5 py-6">
-              <SizeGuideTable kind={isDenimChart ? "denim" : "standard"} />
+              <SizeGuideTable kind={isDenimChart ? "denim" : isFreeSizeOnly ? "free" : "standard"} />
             </div>
           </Sheet>,
           document.body,

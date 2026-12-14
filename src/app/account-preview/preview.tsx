@@ -61,7 +61,7 @@ const ORDERS: AccountOrder[] = [
   }),
   order("ALM-10244", "shipped", "card", 12950, 4),
   order("ALM-10238", "awaiting_bank_slip", "bank", 9850, 6),
-  order("ALM-10201", "delivered", "cod", 11450, 30, { advance_deposit: 500 }),
+  order("ALM-10201", "delivered", "cod", 11450, 30, { advance_deposit: 1000 }),
   order("ALM-10187", "cancelled", "cod", 8650, 60, { order_items: [item("c", "Plum jacquard lawn — Unstitched", editorial.courtyard, 8200, 1, null)] }),
 ];
 

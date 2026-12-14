@@ -1,11 +1,11 @@
 export const COD_DEPOSIT_THRESHOLD = 3000; // Orders > Rs. 3,000 require an advance deposit
-export const COD_MIN_DEPOSIT = 500; // Minimum required commitment deposit (Rs. 500)
+export const COD_MIN_DEPOSIT = 1000; // Minimum required commitment deposit (Rs. 1,000)
 
 export const COD_DEPOSIT_BANK = {
   bank: process.env.NEXT_PUBLIC_BANK_NAME || "Hatton National Bank (HNB)",
-  accountName: process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || "ALMERA APPAREL (PVT) LTD",
-  accountNumber: process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || "2500 2019 2261",
-  branch: process.env.NEXT_PUBLIC_BANK_BRANCH || "Colombo 03",
+  accountName: process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || "AHAMED M M N",
+  accountNumber: process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || "2110 2010 1987",
+  branch: process.env.NEXT_PUBLIC_BANK_BRANCH || "Kattankudy (211)",
 } as const;
 
 /**
@@ -39,7 +39,7 @@ export function getCodBalanceDue(order: {
 }
 
 /**
- * Builds a WhatsApp link for customers to send their Rs. 500+ COD advance deposit slip.
+ * Builds a WhatsApp link for customers to send their Rs. 1,000+ COD advance deposit slip.
  */
 export function buildWhatsAppCodDepositUrl(
   orderNumber: string,

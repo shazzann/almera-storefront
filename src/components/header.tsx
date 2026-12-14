@@ -51,7 +51,7 @@ function AnnouncementBar() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="relative h-9 overflow-hidden bg-olive text-ivory">
+    <div className="relative h-9 overflow-hidden bg-sage text-ink">
       {NOTICES.map((n, idx) => (
         <p
           key={n}

@@ -1,4 +1,4 @@
-import { FREE_DELIVERY_FROM, SIZES, DENIM_SIZES } from "./catalog";
+import { FREE_DELIVERY_FROM, SIZES, DENIM_SIZES, FREE_SIZES } from "./catalog";
 import { COD_MIN_DEPOSIT, getCodBalanceDue, requiresCodDeposit } from "./cod-deposit";
 
 export type DatePreset = "day" | "week" | "month" | "year" | "custom";
@@ -1336,7 +1336,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
   let totalSkuCount = 0;
 
   const sizeDemandMap = new Map<string, { unitsSold: number; revenue: number; stockOnHand: number }>();
-  const allKnownSizes = [...SIZES, ...DENIM_SIZES];
+  const allKnownSizes = [...SIZES, ...DENIM_SIZES, ...FREE_SIZES];
   for (const sz of allKnownSizes) {
     sizeDemandMap.set(sz, { unitsSold: 0, revenue: 0, stockOnHand: 0 });
   }

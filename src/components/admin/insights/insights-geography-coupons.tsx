@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatLKR } from "@/lib/catalog";
+import { COD_DEPOSIT_THRESHOLD, COD_MIN_DEPOSIT } from "@/lib/cod-deposit";
 import type { InsightsReport } from "@/lib/insights.utils";
 import { Card } from "../ui";
 
@@ -172,14 +173,18 @@ export function InsightsGeographyCoupons({
 
       {/* Almera Extra: COD Deposit Policy Compliance (> Rs. 3,000 vs <= Rs. 3,000) */}
       <Card className="p-4">
-        <h3 className="text-[0.95rem] font-semibold">COD Advance Deposit Policy (&gt; Rs. 3,000)</h3>
+        <h3 className="text-[0.95rem] font-semibold">
+          COD Advance Deposit Policy (&gt; {formatLKR(COD_DEPOSIT_THRESHOLD)})
+        </h3>
         <p className="text-[0.78rem] text-ink/60">
-          Compares cancellation and confirmation rates for COD orders requiring a Rs. 500 deposit vs. smaller COD orders
+          Compares cancellation and confirmation rates for COD orders requiring a {formatLKR(COD_MIN_DEPOSIT)} deposit vs. smaller COD orders
         </p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-xl bg-mist p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[0.84rem] font-semibold">COD &gt; Rs. 3,000 (Deposit required)</span>
+              <span className="text-[0.84rem] font-semibold">
+                COD &gt; {formatLKR(COD_DEPOSIT_THRESHOLD)} (Deposit required)
+              </span>
               <span className="rounded-full bg-gold/18 px-2 py-0.5 text-[0.72rem] font-semibold text-gold-deep tabular-nums">
                 {codCompliance.aboveThresholdCancelRatePct}% cancel rate
               </span>
@@ -194,7 +199,9 @@ export function InsightsGeographyCoupons({
           </div>
           <div className="rounded-xl bg-mist p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[0.84rem] font-semibold">COD ≤ Rs. 3,000 (No deposit)</span>
+              <span className="text-[0.84rem] font-semibold">
+                COD ≤ {formatLKR(COD_DEPOSIT_THRESHOLD)} (No deposit)
+              </span>
               <span className="rounded-full bg-ivory px-2 py-0.5 text-[0.72rem] font-semibold text-ink/70 tabular-nums">
                 {codCompliance.belowOrEqualCancelRatePct}% cancel rate
               </span>

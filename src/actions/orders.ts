@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   DISTRICTS,
   FREE_DELIVERY_FROM,
+  FREE_SIZE,
   SIZES,
   STITCHING_FEE,
   deliveryFee as deliveryFeeFor,
@@ -295,7 +296,9 @@ async function resolveAuthoritativeLines(items: z.infer<typeof orderItemInputSch
     const lineName = nameWithColour({ name: product.name, colour: product.colour ?? "", colourGroup: product.colour_group });
     const displayLabel =
       item.stitching === "stitched"
-        ? `${lineName} — Stitched (Size ${normalizedSize})`
+        ? normalizedSize === FREE_SIZE
+          ? `${lineName} — Stitched (${FREE_SIZE})`
+          : `${lineName} — Stitched (Size ${normalizedSize})`
         : `${lineName} — Unstitched`;
 
     verifiedLines.push({

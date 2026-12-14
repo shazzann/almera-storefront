@@ -20,7 +20,21 @@ const DENIM_ROWS = [
   { size: "34", waist: 34, hip: 44, inseam: 30 },
 ];
 
-export function SizeGuideTable({ kind = "standard" }: { kind?: "standard" | "denim" }) {
+export function SizeGuideTable({ kind = "standard" }: { kind?: "standard" | "denim" | "free" }) {
+  if (kind === "free") {
+    return (
+      <div className="rounded-2xl border border-line bg-ivory p-5 text-sm leading-relaxed text-ink/80">
+        <p className="font-semibold text-ink">Free Size</p>
+        <p className="mt-2">
+          This piece comes in a single Free Size cut designed for a relaxed, versatile fit across a range of builds.
+        </p>
+        <p className="mt-2 text-ink/65">
+          Need exact garment measurements before ordering? Message us on Instagram or WhatsApp and we’ll share them right away.
+        </p>
+      </div>
+    );
+  }
+
   if (kind === "denim") {
     return (
       <div className="overflow-x-auto rounded-2xl border border-line bg-ivory">

@@ -3,7 +3,7 @@
 import Image from "@/components/image";
 import { useEffect, useState } from "react";
 import { CheckIcon, ChevronIcon, CloseIcon, PlusIcon } from "@/components/icons";
-import { DENIM_SIZES, SIZES, formatLKR, nameWithColour } from "@/lib/catalog";
+import { DENIM_SIZES, FREE_SIZE, FREE_SIZES, SIZES, formatLKR, nameWithColour } from "@/lib/catalog";
 import { DEFAULT_FINANCE_SETTINGS } from "@/lib/insights.utils";
 import { useAdmin } from "./admin-app";
 import { CameraIcon, TrashIcon } from "./admin-icons";
@@ -525,11 +525,15 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                     <NumberInput value={form.costStitched} onChange={(v) => set("costStitched", v)} prefix="Rs." />
                   </div>
                   <MarginPreview priceStr={form.priceStitched} costStr={form.costStitched} />
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Size type">
-                    {[{ label: "M to XXL", sizes: [...SIZES] as string[] }, { label: "Denim 26 to 34", sizes: [...DENIM_SIZES] as string[] }].map((o) => {
-                      const on = form.sizes[0] === o.sizes[0];
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Size type">
+                    {[
+                      { label: "M to XXL", sizes: [...SIZES] as string[] },
+                      { label: "Denim 26 to 34", sizes: [...DENIM_SIZES] as string[] },
+                      { label: "Free Size", sizes: [...FREE_SIZES] as string[] },
+                    ].map((o) => {
+                      const on = form.sizes.length === o.sizes.length && form.sizes[0] === o.sizes[0];
                       return (
-                        <button key={o.label} type="button" onClick={() => set("sizes", o.sizes)} aria-pressed={on} className={`min-h-11 rounded-lg text-[0.9rem] font-medium ${on ? "bg-ivory shadow-sm" : "text-ink/65"}`}>
+                        <button key={o.label} type="button" onClick={() => set("sizes", o.sizes)} aria-pressed={on} className={`min-h-11 rounded-lg px-1.5 text-[0.82rem] leading-tight font-medium sm:text-[0.9rem] ${on ? "bg-ivory shadow-sm" : "text-ink/65"}`}>
                           {o.label}
                         </button>
                       );
@@ -537,7 +541,7 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                   </div>
                   <div className="divide-y divide-line">
                     {form.sizes.map((s) => (
-                      <StockRow key={s} label={`Size ${s}`} value={form.sizeStocks[s] ?? 0} onChange={(v) => set("sizeStocks", { ...form.sizeStocks, [s]: v })} />
+                      <StockRow key={s} label={s === FREE_SIZE ? FREE_SIZE : `Size ${s}`} value={form.sizeStocks[s] ?? 0} onChange={(v) => set("sizeStocks", { ...form.sizeStocks, [s]: v })} />
                     ))}
                   </div>
                   <div className="pt-1">
@@ -553,7 +557,7 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                         {form.sizes.map((s) => {
                           const key = `stitched:${s}`;
                           return (
-                            <Field key={s} label={`Size ${s} cost`}>
+                            <Field key={s} label={s === FREE_SIZE ? `${FREE_SIZE} cost` : `Size ${s} cost`}>
                               <NumberInput
                                 value={form.variantCostOverrides[key] ?? ""}
                                 placeholder={form.costStitched || "Default"}

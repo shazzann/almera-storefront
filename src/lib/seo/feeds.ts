@@ -1,4 +1,5 @@
 import {
+  FREE_SIZE,
   SIZES,
   getCategory,
   getOptionStock,
@@ -162,9 +163,12 @@ function expandProductForFeed(
           : undefined;
 
       items.push({
-        id: `${product.slug}-stitched-${sz.toLowerCase()}`,
+        id: `${product.slug}-stitched-${sz.toLowerCase().replace(/\s+/g, "-")}`,
         itemGroupId,
-        title: `${baseTitle} — Stitched Size ${sz} (${product.fabric})`,
+        title:
+          sz === FREE_SIZE
+            ? `${baseTitle} — Stitched (${FREE_SIZE}) (${product.fabric})`
+            : `${baseTitle} — Stitched Size ${sz} (${product.fabric})`,
         description,
         link,
         imageLink,

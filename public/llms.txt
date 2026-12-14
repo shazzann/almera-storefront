@@ -55,8 +55,8 @@
   - Each additional piece: **Rs. 100**
   - Free delivery threshold: **Free on orders over Rs. 25,000**
 - **Payment Methods**:
-  - **Cash on Delivery (COD)**: Available island-wide. For COD orders above **Rs. 3,000**, a minimum **Rs. 500** advance commitment deposit via bank transfer is required to confirm dispatch; the remaining balance is paid in cash to the courier upon delivery.
-  - **Bank Transfer**: Full order transfer to Hatton National Bank (HNB), Account Name `ALMERA APPAREL (PVT) LTD`, Colombo 03 branch.
+  - **Cash on Delivery (COD)**: Available island-wide. For COD orders above **Rs. 3,000**, a minimum **Rs. 1,000** advance commitment deposit via bank transfer is required to confirm dispatch; the remaining balance is paid in cash to the courier upon delivery.
+  - **Bank Transfer**: Full order transfer to Hatton National Bank (HNB), Account Name `AHAMED M M N`, Kattankudy (211) branch.
   - **Online Card Payment**: Visa and MasterCard via Payments.lk.
 - **Return & Exchange Policy**:
   - **All sales are final** (`MerchantReturnNotPermitted`). We do not offer exchanges, returns, or refunds. Customers are encouraged to check the size guide at `https://almera.lk/help#sizing` or request unedited daylight photos/videos on Instagram or WhatsApp before ordering.

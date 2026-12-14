@@ -1,4 +1,4 @@
-import { formatLKR, SIZES, type GallerySettings, type HeroSettings } from "@/lib/catalog";
+import { FREE_SIZE, formatLKR, SIZES, type GallerySettings, type HeroSettings } from "@/lib/catalog";
 import { COD_MIN_DEPOSIT, getCodBalanceDue, requiresCodDeposit } from "@/lib/cod-deposit";
 import type {
   ExpenseCategory,
@@ -481,7 +481,7 @@ export function printPackingSlip(order: Order) {
     .map(
       (it) => `<tr>
         <td style="padding:8px 0;border-bottom:1px solid #ddd;"><strong>${escapeHtml(it.product_name)}</strong><br/>
-          <span style="font-size:12px;color:#555;">${escapeHtml(it.stitching)}${it.size && it.size !== "-" ? ` · Size ${escapeHtml(it.size)}` : ""}</span></td>
+          <span style="font-size:12px;color:#555;">${escapeHtml(it.stitching)}${it.size && it.size !== "-" ? (it.size === FREE_SIZE ? ` · ${FREE_SIZE}` : ` · Size ${escapeHtml(it.size)}`) : ""}</span></td>
         <td style="padding:8px 0;border-bottom:1px solid #ddd;text-align:center;">${num(it.quantity)}</td>
         <td style="padding:8px 0;border-bottom:1px solid #ddd;text-align:right;">${formatLKR(num(it.unit_price) * num(it.quantity))}</td>
       </tr>`,

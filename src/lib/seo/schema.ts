@@ -382,7 +382,7 @@ export function buildProductSchema(
         variantName: `${nameWithColour(product)} — Stitched (${sz})`,
         sku: isRealIdentifier(dbVar?.sku)
           ? dbVar!.sku!
-          : `${baseSku}-STITCHED-${sz.toUpperCase()}`,
+          : `${baseSku}-STITCHED-${sz.toUpperCase().replace(/\s+/g, "-")}`,
         stitching: "stitched",
         size: sz,
         price: dbVar?.price ?? product.price.stitched,
@@ -470,6 +470,7 @@ export function buildProductSchema(
     category: categoryName,
     color: product.colour,
     material: product.fabric,
+    ...(variantEntries[0]?.size ? { size: variantEntries[0].size } : {}),
     offers: buildOfferSchema({
       url: productUrl,
       price: singlePrice,

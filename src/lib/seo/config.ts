@@ -35,7 +35,7 @@ export const SITE_DESCRIPTION_DEFAULT =
   "Shop 100% original Pakistani lawn suits, ready-to-wear shalwar kameez and bridal lehengas online in Sri Lanka. Stitched or unstitched, with island-wide delivery and cash on delivery.";
 
 export const LEGAL_NAME =
-  process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || "ALMERA APPAREL (PVT) LTD";
+  process.env.NEXT_PUBLIC_LEGAL_NAME || "ALMERA APPAREL (PVT) LTD";
 
 export const DEFAULT_LOCALE = "en_LK";
 export const HTML_LANG = "en";

@@ -4,7 +4,7 @@ import Image from "@/components/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getPublicCouponsAction } from "@/actions/orders";
-import { FREE_DELIVERY_FROM, formatLKR } from "@/lib/catalog";
+import { FREE_DELIVERY_FROM, FREE_SIZE, formatLKR } from "@/lib/catalog";
 import { cart, linePrice, totals, useCart, type CartLine } from "@/lib/cart";
 import type { PublicCouponSummary } from "@/lib/coupons.server";
 import { WardrobeMark } from "./brand";
@@ -226,7 +226,7 @@ function Line({ line }: { line: CartLine }) {
         </div>
         <p className="mt-1 text-[0.8rem] text-ink/60 capitalize">
           {line.stitching}
-          {line.size && ` · Size ${line.size}`}
+          {line.size && (line.size === FREE_SIZE ? ` · ${FREE_SIZE}` : ` · Size ${line.size}`)}
         </p>
         <div className="mt-auto flex items-center justify-between pt-3">
           <div className="flex items-center rounded-full border border-line">

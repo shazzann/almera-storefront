@@ -416,4 +416,45 @@ describe("Technical SEO Layer — JSON-LD, Metadata & Feeds", () => {
     assert.ok(xml.includes("<g:sale_price>12500.00 LKR</g:sale_price>"));
     assert.ok(xml.includes("<g:identifier_exists>no</g:identifier_exists>"));
   });
+
+  it("validates single-variant Free Size Product JSON-LD and Merchant feed formatting", () => {
+    const freeSizeSuit: Product = {
+      ...SAMPLE_PRODUCT,
+      slug: "breezy-rayon-kaftan",
+      name: "Breezy Rayon Kaftan",
+      price: { stitched: 9500 },
+      wasPrice: undefined,
+      sizes: ["Free Size"],
+      unstitchedStock: undefined,
+      sizeStock: { "Free Size": 4 },
+      stock: 4,
+      mpn: undefined,
+      variants: [
+        {
+          id: "var-free-1",
+          stitching: "stitched",
+          size: "Free Size",
+          price: 9500,
+          stock: 4,
+        },
+      ],
+    };
+
+    const schema = buildProductSchema(freeSizeSuit, { categoryName: "Casual" });
+    assert.equal(schema["@type"], "Product");
+    if ("size" in schema) {
+      assert.equal(schema.size, "Free Size");
+    } else {
+      assert.fail("Expected size field on single-variant Free Size Product schema");
+    }
+    assert.equal(schema.sku, "ALM-BREEZY-RAYON-KAFTAN-STITCHED-FREE-SIZE");
+
+    const xml = buildMerchantFeedXml({
+      products: [freeSizeSuit],
+      categories: [],
+      target: "google",
+    });
+    assert.ok(xml.includes("<g:id>breezy-rayon-kaftan-stitched-free-size</g:id>"));
+    assert.ok(xml.includes("Breezy Rayon Kaftan (Emerald) — Stitched (Free Size) (Pakistani Lawn)"));
+  });
 });

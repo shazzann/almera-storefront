@@ -3,7 +3,7 @@
 import Image from "@/components/image";
 import { useMemo, useState } from "react";
 import { ChevronIcon, PlusIcon } from "@/components/icons";
-import { formatLKR } from "@/lib/catalog";
+import { FREE_SIZE, formatLKR } from "@/lib/catalog";
 import { useAdmin } from "./admin-app";
 import { EyeOffIcon } from "./admin-icons";
 import { colourGroupOf, fromPrice, num, productInCategory, productPayload, stockRows, stockState, type ProductRow } from "./lib";
@@ -224,7 +224,20 @@ function QuickStock({ product: p, onDone }: { product: ProductRow; onDone: () =>
       <div className="mt-2 divide-y divide-line">
         {rows.unstitched != null && <StockRow label="Unstitched" value={unstitched} onChange={setUnstitched} />}
         {rows.stitched.map((s) => (
-          <StockRow key={s.size} label={rows.unstitched != null ? `Stitched ${s.size}` : `Size ${s.size}`} value={sizes[s.size] ?? 0} onChange={(v) => setSizes((cur) => ({ ...cur, [s.size]: v }))} />
+          <StockRow
+            key={s.size}
+            label={
+              s.size === FREE_SIZE
+                ? rows.unstitched != null
+                  ? `Stitched · ${FREE_SIZE}`
+                  : FREE_SIZE
+                : rows.unstitched != null
+                  ? `Stitched ${s.size}`
+                  : `Size ${s.size}`
+            }
+            value={sizes[s.size] ?? 0}
+            onChange={(v) => setSizes((cur) => ({ ...cur, [s.size]: v }))}
+          />
         ))}
       </div>
       <div className="mt-2 border-t border-line">

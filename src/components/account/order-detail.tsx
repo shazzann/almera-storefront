@@ -230,6 +230,7 @@ function PaymentAction({ order }: { order: AccountOrder }) {
         <CopyRow label="Bank" value={BANK_DETAILS.bankName} />
         <CopyRow label="Account name" value={BANK_DETAILS.accountName} />
         <CopyRow label="Account number" value={BANK_DETAILS.accountNumber} copy />
+        <CopyRow label="Branch" value={BANK_DETAILS.branch} />
         <CopyRow label="Reference" value={order.order_number} copy />
       </dl>
       <a href={slipUrl} target="_blank" rel="noreferrer" className="btn btn-primary mt-3 w-full text-[0.8rem]">

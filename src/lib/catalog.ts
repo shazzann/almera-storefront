@@ -102,6 +102,8 @@ export const editorial = {
 
 export const SIZES = ["M", "L", "XL", "XXL"] as const;
 export const DENIM_SIZES = ["26", "28", "30", "32", "34"] as const;
+export const FREE_SIZE = "Free Size" as const;
+export const FREE_SIZES = [FREE_SIZE] as const;
 export type Size = string;
 
 /** Flat charge for stitching an unstitched suit, shown as the difference between options. */
