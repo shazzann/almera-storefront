@@ -3,10 +3,10 @@
 import Image from "@/components/image";
 import { useMemo, useState } from "react";
 import { ChevronIcon, PlusIcon } from "@/components/icons";
-import { FREE_SIZE, formatLKR } from "@/lib/catalog";
+import { FREE_SIZE, formatLKR, nameWithColour } from "@/lib/catalog";
 import { useAdmin } from "./admin-app";
 import { EyeOffIcon } from "./admin-icons";
-import { colourGroupOf, fromPrice, num, productInCategory, productPayload, stockRows, stockState, type ProductRow } from "./lib";
+import { NEW_COLOUR_PREFIX, colourGroupOf, fromPrice, groupProducts, num, productInCategory, productPayload, stockRows, stockState, type ProductRow } from "./lib";
 import { AdminSheet, Chip, EmptyState, SearchBox, StockRow, SwitchRow, TopBar } from "./ui";
 
 const FILTERS = [
@@ -21,6 +21,12 @@ let rememberedCategory = "all";
 export function resetProductCategory() {
   rememberedCategory = "all";
 }
+
+/** The search and filter inside a collection, kept so they are still set after editing one of its colours. */
+let rememberedGroup = { id: "", filter: "all", query: "" };
+
+const matchesTerm = (p: ProductRow, term: string) =>
+  !term || [p.name, p.colour, p.fabric, p.subcategory, ...(p.categories ?? [])].join(" ").toLowerCase().includes(term);
 
 export function ProductsScreen() {
   const { data, filter: urlFilter, go } = useAdmin();
@@ -40,9 +46,11 @@ export function ProductsScreen() {
 
   const visible = useMemo(
     () =>
-      inCategory.filter(active.test).filter(
-        (p) => !term || [p.name, p.colour, p.fabric, p.subcategory, ...(p.categories ?? [])].join(" ").toLowerCase().includes(term),
-      ),
+      groupProducts(inCategory.filter(active.test)).flatMap((colours) => {
+        const matches = colours.filter((p) => matchesTerm(p, term));
+        // A search for one colour lists that colour itself; a search for the collection shows the collection.
+        return matches.length === colours.length ? [matches] : matches.map((p) => [p]);
+      }),
     [inCategory, active, term],
   );
 
@@ -53,7 +61,7 @@ export function ProductsScreen() {
 
   return (
     <>
-      <TopBar title="products" subtitle={`${data.products.length} in your wardrobe`} />
+      <TopBar title="products" subtitle={`${data.products.length} products · ${groupProducts(data.products).length} different designs`} />
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-6">
         <SearchBox value={query} onChange={setQuery} placeholder="Name, colour or fabric" />
         <label className="relative mt-3 block">
@@ -94,16 +102,34 @@ export function ProductsScreen() {
               }
             />
           ) : (
-            visible.map((p) => (
-              <ProductRowCard
-                key={p.slug}
-                product={p}
-                onStock={() => {
-                  setStocking(p);
-                  setOpen(true);
-                }}
-              />
-            ))
+            visible.map((items) => {
+              const p = items[0];
+              const colours = colourGroupOf(p, data.products);
+              // Once a search or filter narrows a collection to one colour, go straight to that colour.
+              if (colours.length > 1 && (items.length > 1 || (!term && active.key === "all"))) {
+                return (
+                  <ProductGroupCard
+                    key={p.colour_group}
+                    colours={colours}
+                    matching={active.key === "all" ? undefined : `${items.length} ${active.label.toLowerCase()}`}
+                    onOpen={() => {
+                      rememberedGroup = { id: p.colour_group!, filter: active.key, query: "" };
+                      go({ view: "product-group", id: p.colour_group! });
+                    }}
+                  />
+                );
+              }
+              return (
+                <ProductRowCard
+                  key={p.slug}
+                  product={p}
+                  onStock={() => {
+                    setStocking(p);
+                    setOpen(true);
+                  }}
+                />
+              );
+            })
           )}
         </div>
       </div>
@@ -122,6 +148,129 @@ export function ProductsScreen() {
   );
 }
 
+/** Every colour of one item, each with its own stock and edit page. */
+export function ProductGroupScreen({ id }: { id: string | null }) {
+  const { data, go, back } = useAdmin();
+  const saved = rememberedGroup.id === id ? rememberedGroup : { filter: "all", query: "" };
+  const [filter, setFilter] = useState<string>(saved.filter);
+  const [query, setQuery] = useState(saved.query);
+  const [stocking, setStocking] = useState<ProductRow | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const colours = useMemo(
+    () => data.products.filter((p) => id && p.colour_group === id).sort((a, b) => a.colour.localeCompare(b.colour)),
+    [data.products, id],
+  );
+  const active = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
+  const term = query.trim().toLowerCase();
+  const visible = colours.filter(active.test).filter((p) => !term || p.colour.toLowerCase().includes(term));
+
+  const update = (next: { filter?: string; query?: string }) => {
+    rememberedGroup = { id: id ?? "", filter, query, ...next };
+    setFilter(rememberedGroup.filter);
+    setQuery(rememberedGroup.query);
+  };
+
+  if (colours.length === 0) {
+    return (
+      <>
+        <TopBar title="Collection" onBack={() => back({ view: "products" })} />
+        <div className="mx-auto max-w-3xl px-4 pt-6">
+          <EmptyState title="nothing here" body="This collection has no products any more." />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <TopBar
+        title={colours[0].name}
+        subtitle={`${colours.length} ${colours.length === 1 ? "colour" : "colours"} · ${colours.reduce((sum, p) => sum + num(p.stock), 0)} in stock`}
+        onBack={() => back({ view: "products" })}
+      />
+      <div className="mx-auto max-w-3xl px-4 pt-4 pb-6">
+        <SearchBox value={query} onChange={(v) => update({ query: v })} placeholder="Find a colour" />
+        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+          {FILTERS.map((f) => (
+            <Chip key={f.key} on={f.key === active.key} onClick={() => update({ filter: f.key })} count={f.key === "all" ? undefined : colours.filter(f.test).length}>
+              {f.label}
+            </Chip>
+          ))}
+        </div>
+        <div className="mt-4 space-y-2.5">
+          {visible.length === 0 ? (
+            <EmptyState title="no matches" body={term ? `No colour here matches “${query.trim()}”.` : "No colours in this list right now."} />
+          ) : (
+            visible.map((p) => (
+              <ProductRowCard
+                key={p.slug}
+                product={p}
+                inGroup
+                onStock={() => {
+                  setStocking(p);
+                  setOpen(true);
+                }}
+              />
+            ))
+          )}
+        </div>
+      </div>
+
+      <button
+        onClick={() => go({ view: "product", id: `${NEW_COLOUR_PREFIX}${colours[0].slug}` })}
+        className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 items-center gap-2 rounded-full bg-ink pr-5 pl-4 font-semibold text-ivory shadow-lg lg:bottom-6"
+      >
+        <PlusIcon className="size-5" /> Add colour
+      </button>
+
+      <AdminSheet open={open} onClose={() => setOpen(false)} title="update stock">
+        {stocking && <QuickStock key={stocking.slug} product={stocking} onDone={() => setOpen(false)} />}
+      </AdminSheet>
+    </>
+  );
+}
+
+function ProductGroupCard({ colours, matching, onOpen }: { colours: ProductRow[]; matching?: string; onOpen: () => void }) {
+  const prices = colours.map(fromPrice);
+  const low = Math.min(...prices);
+  const soldOut = colours.filter((p) => stockState(p) === "out").length;
+  const hidden = colours.filter((p) => p.is_active === false).length;
+  const photos = colours.filter((p) => p.images?.[0]).slice(0, 3);
+
+  return (
+    <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-[1.25rem] border border-line bg-ivory p-3 text-left">
+      <span className="flex shrink-0 -space-x-9">
+        {photos.map((p, i) => (
+          <span key={p.slug} style={{ zIndex: photos.length - i }} className="relative h-24 w-[4.5rem] overflow-hidden rounded-xl bg-sage-soft ring-2 ring-ivory">
+            <Image src={p.images[0]} alt="" fill sizes="72px" className="object-cover" />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 flex-1 py-0.5">
+        <span className="line-clamp-2 leading-snug font-medium">{colours[0].name}</span>
+        <span className="mt-1 block text-[0.92rem] font-semibold tabular-nums">
+          {Math.max(...prices) > low && <span className="font-normal text-ink/60">From </span>}
+          {formatLKR(low)}
+        </span>
+        <span className="mt-1 block text-[0.85rem] text-ink/65 tabular-nums">
+          {colours.length} colours · {colours.reduce((sum, p) => sum + num(p.stock), 0)} in stock
+        </span>
+        {matching ? (
+          <span className="mt-0.5 block text-[0.85rem] font-medium text-gold-deep">{matching}</span>
+        ) : (
+          (soldOut > 0 || hidden > 0) && (
+            <span className="mt-0.5 block text-[0.85rem] text-[#a5432f]">
+              {[soldOut > 0 && `${soldOut} sold out`, hidden > 0 && `${hidden} hidden`].filter(Boolean).join(" · ")}
+            </span>
+          )
+        )}
+      </span>
+      <ChevronIcon className="size-5 shrink-0 opacity-40" />
+    </button>
+  );
+}
+
 function productMarginPct(p: ProductRow): number | null {
   const pairs: Array<{ price: number; cost: number }> = [];
   if (p.price_unstitched != null && p.cost_unstitched != null && num(p.price_unstitched) > 0) {
@@ -135,9 +284,9 @@ function productMarginPct(p: ProductRow): number | null {
   return ((first.price - first.cost) / first.price) * 100;
 }
 
-function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock: () => void }) {
-  const { data, go } = useAdmin();
-  const colourCount = colourGroupOf(p, data.products).length;
+function ProductRowCard({ product: p, inGroup = false, onStock }: { product: ProductRow; inGroup?: boolean; onStock: () => void }) {
+  const { go } = useAdmin();
+  const label = nameWithColour({ name: p.name, colour: p.colour, colourGroup: p.colour_group });
   const state = stockState(p);
   const hidden = p.is_active === false;
   const editId = p.id ?? p.slug;
@@ -145,7 +294,7 @@ function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock:
 
   return (
     <div className="flex overflow-hidden rounded-[1.25rem] border border-line bg-ivory">
-      <button onClick={() => go({ view: "product", id: editId })} className="flex min-w-0 flex-1 gap-3 p-3 text-left" aria-label={`Edit ${p.name}`}>
+      <button onClick={() => go({ view: "product", id: editId })} className="flex min-w-0 flex-1 gap-3 p-3 text-left" aria-label={`Edit ${label}`}>
         <span className="relative h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-sage-soft">
           {p.images?.[0] && <Image src={p.images[0]} alt="" fill sizes="72px" className={`object-cover ${hidden ? "opacity-50" : ""}`} />}
           {hidden && (
@@ -153,7 +302,7 @@ function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock:
           )}
         </span>
         <span className="min-w-0 flex-1 py-0.5">
-          <span className="line-clamp-2 leading-snug font-medium">{p.name}</span>
+          <span className="line-clamp-2 leading-snug font-medium">{inGroup ? p.colour || p.name : label}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[0.92rem] font-semibold tabular-nums">{formatLKR(fromPrice(p))}</span>
             {marginPct !== null ? (
@@ -174,14 +323,13 @@ function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock:
               </span>
             )}
             {p.is_featured && <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[0.72rem] font-medium text-sage-deep">Show first</span>}
-            {colourCount > 1 && <span className="rounded-full border border-line px-2 py-0.5 text-[0.72rem] font-medium text-ink/70">{colourCount} colours</span>}
           </span>
           {hidden && <span className="mt-1 block text-[0.82rem] text-ink/60">Hidden from store</span>}
         </span>
       </button>
       <button
         onClick={onStock}
-        aria-label={`Update stock for ${p.name}, ${num(p.stock)} left`}
+        aria-label={`Update stock for ${label}, ${num(p.stock)} left`}
         className={`flex w-[4.75rem] shrink-0 flex-col items-center justify-center border-l border-line ${state === "out" ? "bg-[#a5432f]/10 text-[#a5432f]" : state === "low" ? "bg-gold/15 text-gold-deep" : ""}`}
       >
         <span className="text-[1.35rem] leading-none font-semibold tabular-nums">{num(p.stock)}</span>
@@ -193,6 +341,7 @@ function ProductRowCard({ product: p, onStock }: { product: ProductRow; onStock:
 
 function QuickStock({ product: p, onDone }: { product: ProductRow; onDone: () => void }) {
   const { source, run } = useAdmin();
+  const label = nameWithColour({ name: p.name, colour: p.colour, colourGroup: p.colour_group });
   const rows = stockRows(p);
   const [unstitched, setUnstitched] = useState(rows.unstitched ?? 0);
   const [sizes, setSizes] = useState<Record<string, number>>(Object.fromEntries(rows.stitched.map((s) => [s.size, s.qty])));
@@ -212,7 +361,7 @@ function QuickStock({ product: p, onDone }: { product: ProductRow; onDone: () =>
             is_active: visible,
           }),
         ),
-      `${p.name} updated`,
+      `${label} updated`,
     );
     setBusy(false);
     if (ok) onDone();
@@ -220,7 +369,7 @@ function QuickStock({ product: p, onDone }: { product: ProductRow; onDone: () =>
 
   return (
     <div className="p-5">
-      <p className="font-medium">{p.name}</p>
+      <p className="font-medium">{label}</p>
       <div className="mt-2 divide-y divide-line">
         {rows.unstitched != null && <StockRow label="Unstitched" value={unstitched} onChange={setUnstitched} />}
         {rows.stitched.map((s) => (

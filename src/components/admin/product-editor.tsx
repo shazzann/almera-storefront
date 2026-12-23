@@ -8,7 +8,7 @@ import { DEFAULT_FINANCE_SETTINGS } from "@/lib/insights.utils";
 import { useAdmin } from "./admin-app";
 import { CameraIcon, TrashIcon } from "./admin-icons";
 import { AdminSheet, EmptyState, Field, NumberInput, StickyBar, StockRow, SwitchRow, TopBar, Card } from "./ui";
-import { colourGroupOf, num, productPayload, renameForColour, stockRows, uniqueSlug, type ProductRow, type Tag } from "./lib";
+import { NEW_COLOUR_PREFIX, colourGroupOf, num, productPayload, renameForColour, stockRows, uniqueSlug, type ProductRow, type Tag } from "./lib";
 
 const FABRICS = ["Lawn", "Cotton", "Rayon", "Muslin", "Khushboo", "Hakoba", "Chiffon", "Silk", "Denim"];
 const PIECES = ["Kurta", "Shirt fabric", "Trouser", "Dupatta", "Choli", "Lehenga skirt", "Jacket", "Jeans"];
@@ -19,7 +19,6 @@ const TAGS: { key: Tag; label: string }[] = [
 ];
 
 const NEW_DRAFT_KEY = "almera.admin.newProduct";
-const NEW_COLOUR_PREFIX = "new-colour:";
 
 type Form = {
   name: string;
@@ -136,6 +135,9 @@ function readDraft(key: string): Form | null {
   }
 }
 
+/** Longer lists open on the collection's own screen instead of filling the edit page. */
+const MAX_LISTED_COLOURS = 8;
+
 export function ProductEditor({ id }: { id: string | null }) {
   const { data, back } = useAdmin();
   const colourOf = id?.startsWith(NEW_COLOUR_PREFIX) ? id.slice(NEW_COLOUR_PREFIX.length) : null;
@@ -219,6 +221,8 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
     new Set(selectable.filter((c) => form.categories.includes(c.slug)).flatMap((c) => c.subcategories ?? [])),
   );
   const colourSiblings = existing ? colourGroupOf(existing, data.products) : [];
+  const groupId = existing?.colour_group ?? colourSource?.colour_group;
+  const parent = groupId ? { view: "product-group", id: groupId } : { view: "products" };
 
   function changeColour(colour: string) {
     // Follows the colour until the owner types their own name.
@@ -323,7 +327,7 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
           localStorage.removeItem(draftKey);
         } catch {}
       }
-      back({ view: "products" });
+      back(parent);
     }
   }
 
@@ -334,7 +338,7 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
     setDeleteBusy(false);
     if (ok) {
       setAskDelete(false);
-      setTimeout(() => back({ view: "products" }), 300);
+      setTimeout(() => back(parent), 300);
     } else {
       onDeleting(false);
     }
@@ -346,8 +350,8 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
     <>
       <TopBar
         title={colourSource ? "New colour" : isNew ? "New product" : "Edit product"}
-        subtitle={colourSource?.name ?? existing?.name}
-        onBack={() => back({ view: "products" })}
+        subtitle={colourSource?.name ?? (existing && nameWithColour({ name: existing.name, colour: existing.colour, colourGroup: existing.colour_group }))}
+        onBack={() => back(parent)}
         right={existing && <a href={`/product/${existing.slug}`} target="_blank" rel="noreferrer" className="px-3 py-2 text-[0.9rem] font-medium text-sage-deep">View</a>}
       />
 
@@ -440,7 +444,11 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
           <Card className="p-4">
             <h2 className="font-semibold">Colours</h2>
             <p className="mt-0.5 text-[0.85rem] leading-snug text-ink/60">Each colour has its own photos, price and stock. Customers choose between them on the product page.</p>
-            {colourSiblings.length > 1 && (
+            {colourSiblings.length > MAX_LISTED_COLOURS ? (
+              <button type="button" onClick={() => go(parent)} className="mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-line px-4 font-medium">
+                See all {colourSiblings.length} colours <ChevronIcon className="size-4 opacity-40" />
+              </button>
+            ) : colourSiblings.length > 1 && (
               <ul className="mt-3 divide-y divide-line">
                 {colourSiblings.map((p) => {
                   const current = p.slug === existing.slug;

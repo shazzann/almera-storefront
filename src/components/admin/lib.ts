@@ -442,6 +442,21 @@ export function colourGroupOf(product: ProductRow, products: ProductRow[]) {
     .sort((a, b) => a.colour.localeCompare(b.colour));
 }
 
+/** Marks an editor address as "a new colour of this product". */
+export const NEW_COLOUR_PREFIX = "new-colour:";
+
+/** Gathers the colours of each item together, keeping the order the products came in. */
+export function groupProducts(products: ProductRow[]) {
+  const groups = new Map<string, ProductRow[]>();
+  for (const p of products) {
+    const key = p.colour_group ?? p.slug;
+    const group = groups.get(key);
+    if (group) group.push(p);
+    else groups.set(key, [p]);
+  }
+  return [...groups.values()];
+}
+
 /** Saving is keyed on the slug, so a new product must never reuse an existing one. */
 export function uniqueSlug(name: string, taken: string[]) {
   const base = slugify(name) || "product";

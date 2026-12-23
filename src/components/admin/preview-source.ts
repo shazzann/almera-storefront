@@ -104,6 +104,23 @@ const products: ProductRow[] = storeProducts.map((p, i) => {
   };
 });
 
+// One item in many colours, to show how a collection looks.
+const SAMPLE_COLOURS = ["Lilac", "Mint", "Peach", "Ivory", "Maroon", "Teal", "Mustard", "Navy", "Rose", "Olive", "Charcoal", "Sky Blue"];
+products.push(
+  ...SAMPLE_COLOURS.map((colour, i) => ({
+    ...products[i % storeProducts.length],
+    id: `c${i}`,
+    slug: `sample-collection-${colour.toLowerCase().replace(" ", "-")}`,
+    name: "Sample Collection",
+    colour,
+    colour_group: "sample-collection",
+    is_active: i !== 3,
+    is_featured: false,
+    stock: i === 5 ? 0 : products[i % storeProducts.length].stock,
+    product_variants: i === 5 ? [] : products[i % storeProducts.length].product_variants,
+  })),
+);
+
 let itemSeq = 0;
 const item = (
   slugIndex: number,

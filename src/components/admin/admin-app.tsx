@@ -16,7 +16,7 @@ import { ActivityScreen, CategoriesScreen, CategoryEditor, CategoryOrderScreen, 
 import { OrderDetail } from "./order-detail";
 import { OrdersScreen } from "./orders-screen";
 import { ProductEditor } from "./product-editor";
-import { ProductsScreen } from "./products-screen";
+import { ProductGroupScreen, ProductsScreen } from "./products-screen";
 import { PromoEditor, PromosScreen } from "./promo-screens";
 import { Skeleton } from "./ui";
 
@@ -50,7 +50,7 @@ export function useAdmin() {
 const TABS = [
   { view: "home", label: "Home", Icon: HomeIcon, owns: ["home"] },
   { view: "orders", label: "Orders", Icon: OrdersIcon, owns: ["orders", "order"] },
-  { view: "products", label: "Products", Icon: BoxIcon, owns: ["products", "product"] },
+  { view: "products", label: "Products", Icon: BoxIcon, owns: ["products", "product-group", "product"] },
   { view: "insights", label: "Insights", Icon: InsightsIcon, owns: ["insights"] },
   { view: "more", label: "More", Icon: MoreIcon, owns: ["more", "promos", "promo", "categories", "category", "category-order", "activity", "hero", "gallery"] },
 ] as const;
@@ -278,6 +278,8 @@ function Screen({ view, id }: { view: string; id: string | null }) {
       return <OrderDetail id={id} />;
     case "products":
       return <ProductsScreen />;
+    case "product-group":
+      return <ProductGroupScreen id={id} />;
     case "insights":
       return <InsightsDashboard />;
     case "product":
