@@ -1,3 +1,4 @@
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import {
   SIZES,
   getOptionStock,
@@ -149,7 +150,7 @@ export function buildHomeStoreSchema() {
     email: SUPPORT_EMAIL,
     priceRange: "LKR 5,000 - LKR 120,000",
     currenciesAccepted: CURRENCY,
-    paymentAccepted: "Cash on Delivery, Bank Transfer, Visa, MasterCard",
+    paymentAccepted: `Cash on Delivery, Bank Transfer${CARD_PAYMENTS_ENABLED ? ", Visa, MasterCard" : ""}`,
     address: {
       "@type": "PostalAddress",
       ...POSTAL_ADDRESS,

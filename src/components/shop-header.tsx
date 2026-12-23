@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type MouseEvent } from "react";
 import Link from "next/link";
+import { goToShopView } from "@/lib/shop-url";
 import {
   categories as defaultCategories,
   type Category,
@@ -39,7 +40,7 @@ export function ShopHeader({
   const choose = (e: MouseEvent, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (window.location.pathname !== href) window.history.pushState(null, "", href);
+    goToShopView(href);
   };
 
   const activeCategory = active ? categoryList.find((c) => c.slug === active) : undefined;

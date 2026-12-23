@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/product-card";
 import { ProductView } from "@/components/product-view";
 import { JsonLd } from "@/components/seo/json-ld";
-import { colourOptions, getCategory } from "@/lib/catalog";
+import { colourOptions, getCategory, mixCollections } from "@/lib/catalog";
 import { getAllCategories, getAllProducts, getProductBySlug } from "@/lib/catalog.server";
 import { buildProductMetadata } from "@/lib/seo/metadata";
 import {
@@ -49,23 +49,25 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     };
 
   const colours = colourOptions(p, allProducts);
-  const relatedItems = allProducts
-    .filter(
+  const relatedItems = mixCollections(
+    allProducts.filter(
       (x) =>
         x.categories[0] === p.categories[0] &&
         x.slug !== p.slug &&
         !colours.some((c) => c.slug === x.slug),
-    )
-    .slice(0, 4);
+    ),
+    4,
+  );
 
-  const moreFromBrand = allProducts
-    .filter(
+  const moreFromBrand = mixCollections(
+    allProducts.filter(
       (x) =>
         x.slug !== p.slug &&
         !colours.some((c) => c.slug === x.slug) &&
         !relatedItems.some((r) => r.slug === x.slug),
-    )
-    .slice(0, 4);
+    ),
+    4,
+  );
 
   const productSchema = buildProductSchema(p, {
     categoryName: category.name,

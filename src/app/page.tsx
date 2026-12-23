@@ -13,6 +13,7 @@ import {
   editorial,
   formatLKR,
   galleryTiles,
+  mixCollections,
   resolveHero,
   texture,
 } from "@/lib/catalog";
@@ -77,7 +78,7 @@ export default async function Home() {
     getGallerySettings(),
   ]);
   const hero = resolveHero(products, heroSettings);
-  const newIn = products.filter((p) => p.tags.includes("new")).slice(0, 8);
+  const newIn = mixCollections(products.filter((p) => p.tags.includes("new") && p.stock > 0), 8);
   const loved = products.filter((p) => p.tags.includes("bestseller"));
   const lehengas = products.filter((p) => p.subcategory === "Lehengas").slice(0, 3);
   const instaTiles = galleryTiles(

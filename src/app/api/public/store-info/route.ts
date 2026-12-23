@@ -1,3 +1,4 @@
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import { NextResponse } from "next/server";
 import { DISTRICTS } from "@/lib/catalog";
 import {
@@ -50,7 +51,7 @@ export async function GET() {
       paymentMethods: [
         "Cash on Delivery (COD)",
         "Bank Transfer",
-        "Visa / MasterCard (Payments.lk)",
+        ...(CARD_PAYMENTS_ENABLED ? ["Visa / MasterCard (Payments.lk)"] : []),
       ],
       feeds: {
         sitemap: `${SITE_URL}/sitemap.xml`,

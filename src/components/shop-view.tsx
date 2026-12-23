@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   categories as defaultCategories,
+  groupByCollection,
   inCategory,
   startingPrice,
   stitchingOptions,
@@ -11,6 +13,8 @@ import {
   type Product,
   type Stitching,
 } from "@/lib/catalog";
+import { goToShopView } from "@/lib/shop-url";
+import { CollectionSection } from "./collection-section";
 import { FilterIcon } from "./icons";
 import { ProductCard } from "./product-card";
 import { Sheet } from "./sheet";
@@ -46,6 +50,8 @@ const toggle = <T,>(list: T[], v: T) =>
 export function ShopView({
   resetKey,
   items,
+  basePath,
+  inCollection,
   showCategoryFilter,
   showStitchingFilter = true,
   subcategories,
@@ -54,6 +60,9 @@ export function ShopView({
   /** Filters start fresh when this changes. The view stays mounted so shared cards don't reload. */
   resetKey: string;
   items: Product[];
+  basePath: string;
+  /** Showing every colour of one item, rather than a section for each item. */
+  inCollection: boolean;
   showCategoryFilter: boolean;
   showStitchingFilter?: boolean;
   subcategories?: string[];
@@ -125,8 +134,17 @@ export function ShopView({
       return [...list].sort(
         (a, b) => Number(b.tags.includes("new")) - Number(a.tags.includes("new")),
       );
-    return list;
+    return [...list].sort((a, b) => Number(a.stock === 0) - Number(b.stock === 0));
   }, [items, chip, filters, sort]);
+
+  const collections = useMemo(() => groupByCollection(visible), [visible]);
+  // One section per item, unless there is only one to show or nothing has several colours.
+  const grouped = !inCollection && collections.length > 1 && collections.some((c) => c.items.length > 1);
+  const sections = grouped ? collections.filter((c) => c.items.length > 1) : [];
+  const singles = grouped ? collections.filter((c) => c.items.length === 1).map((c) => c.items[0]) : [];
+  const countText = grouped
+    ? `${visible.length} pieces in ${collections.length} collections`
+    : `Showing ${Math.min(page * PAGE_SIZE, visible.length)} of ${visible.length} ${visible.length === 1 ? "piece" : "pieces"}`;
 
   // Reset pagination whenever filters, subcategory chip, or sort changes
   useEffect(() => {
@@ -236,6 +254,20 @@ export function ShopView({
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-8">
+      {inCollection && (
+        <Link
+          href={basePath}
+          prefetch={false}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            goToShopView(basePath);
+          }}
+          className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4 hover:text-sage-deep"
+        >
+          <span aria-hidden>←</span> Back to all collections
+        </Link>
+      )}
       {subcategories && subcategories.length > 0 && (
         <div
           className="no-scrollbar -mx-4 flex gap-x-6 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0"
@@ -276,8 +308,7 @@ export function ShopView({
           )}
         </button>
         <p className="hidden text-sm text-ink/60 lg:block">
-          Showing {paginatedItems.length} of {visible.length}{" "}
-          {visible.length === 1 ? "piece" : "pieces"}
+          {countText}
         </p>
         <label className="flex items-center gap-2 text-sm">
           <span className="text-ink/60 max-sm:sr-only">Sort by</span>
@@ -376,7 +407,7 @@ export function ShopView({
         </div>
       )}
 
-      <div className="grid gap-10 pt-6 lg:grid-cols-[15rem_1fr] lg:pt-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pt-6 lg:grid-cols-[15rem_1fr] lg:pt-4">
         <aside className="hidden lg:block">
           <div className="sticky top-28">
             {panel}
@@ -391,10 +422,9 @@ export function ShopView({
           </div>
         </aside>
 
-        <div>
+        <div className="min-w-0">
           <p className="mb-5 text-sm text-ink/60 lg:hidden">
-            Showing {paginatedItems.length} of {visible.length}{" "}
-            {visible.length === 1 ? "piece" : "pieces"}
+            {countText}
           </p>
           {visible.length === 0 ? (
             <div className="rounded-[1.5rem] bg-ivory px-6 py-16 text-center">
@@ -412,6 +442,25 @@ export function ShopView({
                 Clear filters
               </button>
             </div>
+          ) : grouped ? (
+            <div className="space-y-14">
+              {sections.map((c, i) => (
+                <CollectionSection
+                  key={c.key}
+                  collection={c}
+                  href={`${basePath}?collection=${encodeURIComponent(c.key)}`}
+                  onOpen={goToShopView}
+                  priority={i === 0}
+                />
+              ))}
+              {singles.length > 0 && (
+                <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:grid-cols-3 sm:gap-x-6">
+                  {singles.map((p) => (
+                    <ProductCard key={p.slug} product={p} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw" />
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:grid-cols-3 sm:gap-x-6">
@@ -419,6 +468,7 @@ export function ShopView({
                   <ProductCard
                     key={p.slug}
                     product={p}
+                    colourOnly={inCollection}
                     priority={i < 4}
                     sizes="(min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw"
                   />
@@ -428,8 +478,7 @@ export function ShopView({
               {/* Pagination & Progressive Lazy-Load Controls */}
               <div ref={sentinelRef} className="mt-14 flex flex-col items-center gap-4">
                 <p className="text-xs tracking-wider text-ink/55 uppercase">
-                  Showing {paginatedItems.length} of {visible.length}{" "}
-                  {visible.length === 1 ? "piece" : "pieces"}
+                  {countText}
                 </p>
                 <div className="h-1 w-48 overflow-hidden rounded-full bg-line">
                   <div

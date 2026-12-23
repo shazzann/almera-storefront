@@ -18,10 +18,13 @@ export function stockNote(p: Product) {
 
 export function ProductCard({
   product: p,
+  colourOnly = false,
   priority = false,
   sizes = "(min-width: 1024px) 23vw, (min-width: 640px) 31vw, 46vw",
 }: {
   product: Product;
+  /** Titles the card with its colour, for places that already show the item's name. */
+  colourOnly?: boolean;
   priority?: boolean;
   sizes?: string;
 }) {
@@ -87,16 +90,17 @@ export function ProductCard({
         )}
       </div>
       <div className="px-0.5 pt-3.5">
-        <p className="text-[0.65rem] font-semibold tracking-[0.14em] text-ink/70 uppercase">
+        {!colourOnly && <p className="text-[0.65rem] font-semibold tracking-[0.14em] text-ink/70 uppercase">
           {options.length === 2
             ? "Stitched or unstitched"
             : options[0] === "stitched"
               ? "Ready to wear"
               : "Unstitched"}
-        </p>
+        </p>}
         <h3 className="mt-1 text-[0.95rem] leading-snug font-medium group-hover:text-sage-deep sm:text-base">
-          {p.name}
+          {colourOnly ? p.colour : p.name}
         </h3>
+        {!colourOnly && p.colourGroup && <p className="mt-0.5 text-[0.85rem] text-ink/70">{p.colour}</p>}
         <p className="mt-1 text-[0.9rem]">
           {options.length > 1 && <span className="text-ink/70">From </span>}
           <span className={`whitespace-nowrap font-semibold ${was ? "text-bark" : ""}`}>

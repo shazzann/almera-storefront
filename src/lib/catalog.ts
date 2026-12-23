@@ -199,6 +199,30 @@ export function colourOptions(product: Product, all: Product[]) {
   return options.length > 1 ? options.sort((a, b) => a.colour.localeCompare(b.colour)) : [];
 }
 
+export type Collection = { key: string; name: string; items: Product[] };
+
+/** Gathers the colours of each item together, keeping the order the products came in. */
+export function groupByCollection(products: Product[]): Collection[] {
+  const groups = new Map<string, Collection>();
+  for (const p of products) {
+    const key = p.colourGroup ?? p.slug;
+    const group = groups.get(key);
+    if (group) group.items.push(p);
+    else groups.set(key, { key, name: p.name, items: [p] });
+  }
+  return [...groups.values()];
+}
+
+/** Takes one colour from each item in turn, so a short list isn't filled by a single item. */
+export function mixCollections(products: Product[], count: number) {
+  const groups = groupByCollection(products);
+  const mixed: Product[] = [];
+  for (let i = 0; mixed.length < Math.min(count, products.length); i++) {
+    for (const g of groups) if (g.items[i]) mixed.push(g.items[i]);
+  }
+  return mixed.slice(0, count);
+}
+
 export function getCategory(slug: string) {
   return categories.find((c) => c.slug === slug);
 }

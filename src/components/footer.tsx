@@ -85,7 +85,7 @@ export function Footer({
         </div>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-ink/15 pt-6 text-xs text-ink/65 sm:flex-row sm:justify-between">
-          <p>© 2026 almera. Colombo, Sri Lanka.</p>
+          <p>© 2026 almera. Kattankudy, Sri Lanka.</p>
           <p>Cash on delivery · Bank transfer · Island-wide courier</p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import {
   DELIVERY,
   FREE_DELIVERY_FROM,
@@ -54,7 +55,7 @@ export const HOME_FAQS: FaqEntry[] = [
   },
   {
     q: "What payment methods do you accept in Sri Lanka?",
-    a: `We accept Cash on Delivery (COD), Bank Transfer, and online card payments (Visa and MasterCard). For COD orders above ${formatLKR(COD_DEPOSIT_THRESHOLD)}, a ${formatLKR(COD_MIN_DEPOSIT)} advance bank-transfer deposit confirms dispatch and is deducted from your courier balance.`,
+    a: `We accept ${CARD_PAYMENTS_ENABLED ? "Cash on Delivery (COD), Bank Transfer, and online card payments (Visa and MasterCard)" : "Cash on Delivery (COD) and Bank Transfer"}. For COD orders above ${formatLKR(COD_DEPOSIT_THRESHOLD)}, a ${formatLKR(COD_MIN_DEPOSIT)} advance bank-transfer deposit confirms dispatch and is deducted from your courier balance.`,
   },
 ];
 

@@ -15,7 +15,7 @@ import {
 } from "@/lib/catalog";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { buildProductBreadcrumbItems } from "@/lib/seo/schema";
-import { ColourPicker } from "./colour-picker";
+import { ColourPicker, rowColours } from "./colour-picker";
 import { ProductGallery } from "./product-gallery";
 import { ProductPurchase } from "./product-purchase";
 
@@ -39,7 +39,7 @@ export function ProductView({ product, colours }: { product: Product; colours: P
     document.title = `${nameWithColour(p)} Price in Sri Lanka | 100% Original | almera`;
   }, [p]);
 
-  // Fetch the other colours' main photos once this page has settled, so they appear straight away.
+  // Fetch the main photos of the colours in the row once this page has settled, so they appear straight away.
   useEffect(() => {
     if (colours.length === 0) return;
     const timer = setTimeout(() => setPreload(true), 800);
@@ -61,7 +61,7 @@ export function ProductView({ product, colours }: { product: Product; colours: P
           aria-hidden
           className="pointer-events-none fixed top-0 left-0 size-px overflow-hidden opacity-0"
         >
-          {colours
+          {rowColours(p, colours)
             .filter((o) => o.images[0])
             .map((o) => (
               <Image
@@ -85,7 +85,7 @@ export function ProductView({ product, colours }: { product: Product; colours: P
           </h1>
           <p className="mt-3 text-sm text-ink/60">
             {p.colour} · {p.fabric} ·{" "}
-            {options.length === 2 ? "Stitched or unstitched" : "Ready to wear"}
+            {options.length === 2 ? "Stitched or unstitched" : options[0] === "stitched" ? "Ready to wear" : "Unstitched"}
           </p>
           <p className="mt-5 leading-relaxed text-ink/80">{p.description}</p>
 

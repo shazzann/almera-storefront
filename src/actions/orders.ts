@@ -15,6 +15,7 @@ import {
 import { revalidateCatalogCache } from "@/lib/cache-invalidation.server";
 import { requiresCodDeposit } from "@/lib/cod-deposit";
 import { notifyAdminRefundNeeded, notifyOrderPlaced } from "@/lib/email/notifications.server";
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import {
   COUPON_RATE_LIMIT,
   ORDER_RATE_LIMIT,
@@ -437,6 +438,9 @@ async function insertOrderItemsRows(
 
 export async function placeOrderAction(rawInput: PlaceOrderInput): Promise<PlaceOrderResult> {
   const data = placeOrderSchema.parse(rawInput);
+  if (data.payment_method === "card" && !CARD_PAYMENTS_ENABLED) {
+    throw new Error("Card payments aren’t available yet. Please choose cash on delivery or bank transfer.");
+  }
   const reqHeaders = await headers();
   enforceRateLimit(getClientIp({ headers: reqHeaders }), ORDER_RATE_LIMIT);
 

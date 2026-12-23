@@ -1,3 +1,4 @@
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import {
   DELIVERY,
   FREE_DELIVERY_FROM,
@@ -292,8 +293,7 @@ Canonical: ${SITE_URL}/help
   )}, a minimum ${formatLKR(
     COD_MIN_DEPOSIT,
   )} advance commitment deposit via bank transfer is required to confirm dispatch.
-- **Bank Transfer**: Transfer the full order total and share your slip on WhatsApp.
-- **Online Card Payment**: Visa & MasterCard via Payments.lk.
+- **Bank Transfer**: Transfer the full order total and share your slip on WhatsApp.${CARD_PAYMENTS_ENABLED ? "\n- **Online Card Payment**: Visa & MasterCard via Payments.lk." : ""}
 
 ## Order Policy
 **All sales are final.** We do not offer exchanges, returns, or refunds. Please check the size guide and product details carefully, or message us on Instagram or WhatsApp before ordering.

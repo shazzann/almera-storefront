@@ -24,6 +24,7 @@ import {
   requiresCodDeposit,
 } from "@/lib/cod-deposit";
 import type { PublicCouponSummary } from "@/lib/coupons.server";
+import { CARD_PAYMENTS_ENABLED } from "@/lib/payment-options";
 import { BankProofUploader } from "./bank-proof-uploader";
 import { WardrobeMark } from "./brand";
 
@@ -87,7 +88,7 @@ export function CheckoutForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [method, setMethod] = useState<DeliveryMethod>("standard");
-  const [payment, setPayment] = useState<Payment>("card");
+  const [payment, setPayment] = useState<Payment>(CARD_PAYMENTS_ENABLED ? "card" : "cod");
   const [placing, setPlacing] = useState(false);
   const [paymentCancelledNotice, setPaymentCancelledNotice] = useState(false);
 
@@ -140,7 +141,7 @@ export function CheckoutForm() {
             note: prev.note || parsed.form?.note || "",
           }));
         }
-        if (parsed.payment && ["cod", "bank", "card"].includes(parsed.payment)) {
+        if (parsed.payment && ["cod", "bank", ...(CARD_PAYMENTS_ENABLED ? ["card"] : [])].includes(parsed.payment)) {
           setPayment(parsed.payment);
         }
       }
@@ -921,13 +922,15 @@ export function CheckoutForm() {
 
         <Section title="Payment">
           <div className="space-y-2.5">
-            <Choice
-              name="payment"
-              checked={payment === "card"}
-              onChange={() => setPayment("card")}
-              title="Debit or Credit Card"
-              sub="Pay securely online with Visa, Mastercard or local cards via Payments.lk. Your items are held for 15 minutes while you enter your details."
-            />
+            {CARD_PAYMENTS_ENABLED && (
+              <Choice
+                name="payment"
+                checked={payment === "card"}
+                onChange={() => setPayment("card")}
+                title="Debit or Credit Card"
+                sub="Pay securely online with Visa, Mastercard or local cards via Payments.lk. Your items are held for 15 minutes while you enter your details."
+              />
+            )}
             <Choice
               name="payment"
               checked={payment === "cod"}
