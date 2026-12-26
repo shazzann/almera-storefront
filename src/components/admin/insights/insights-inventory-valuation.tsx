@@ -92,7 +92,17 @@ export function InsightsInventoryValuation({
                   <span>COGS {formatLKR(Math.round(row.cogs))}</span>
                   <span>
                     Margin{" "}
-                    <strong className="text-sage-deep">
+                    <strong
+                      className={
+                        row.marginPct === null
+                          ? "text-ink/55"
+                          : row.marginPct >= 35
+                            ? "text-sage-deep"
+                            : row.marginPct >= 15
+                              ? "text-gold-deep"
+                              : "text-[#a5432f]"
+                      }
+                    >
                       {row.marginPct !== null ? `${row.marginPct.toFixed(1)}%` : "—"}
                     </strong>
                   </span>

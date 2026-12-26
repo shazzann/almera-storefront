@@ -297,6 +297,11 @@ export type InsightsReport = {
     grossProductSales: number;
     promoDiscounts: number;
     refunds: number;
+    productRefunds: number;
+    deliveryRefunds: number;
+    netProductSales: number;
+    costedProductSales: number;
+    uncostedProductSales: number;
     deliveryBilled: number;
     netRevenue: number;
     cogs: number;
@@ -932,6 +937,69 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     return item.stitching === "stitched" ? optNum(prod.cost_stitched) : optNum(prod.cost_unstitched);
   }
 
+  function decomposeOrder(o: RawOrder) {
+    const sub = num(o.subtotal);
+    const del = num(o.delivery_fee);
+    const disc = num(o.discount_amount);
+    const tot = num(o.total);
+    const ref = num(o.refund_amount);
+    const isFullyRefunded = o.status === "refunded" || (ref > 0 && ref >= tot);
+
+    const couponType = o.coupon_code ? couponTypeMap.get(o.coupon_code.toUpperCase()) : undefined;
+    const deliveryDiscount = couponType === "free_delivery" ? Math.min(disc, del) : 0;
+    const productDiscount = Math.max(0, disc - deliveryDiscount);
+    const deliveryBeforeRefund = Math.max(0, del - deliveryDiscount);
+    const productBeforeRefund = Math.max(0, sub - productDiscount);
+
+    let productRefund: number;
+    let deliveryRefund: number;
+    let netProductRevenue: number;
+    let netDeliveryBilled: number;
+    let netOrder: number;
+
+    if (isFullyRefunded) {
+      productRefund = productBeforeRefund;
+      deliveryRefund = deliveryBeforeRefund;
+      netProductRevenue = 0;
+      netDeliveryBilled = 0;
+      netOrder = 0;
+    } else {
+      productRefund = Math.min(ref, productBeforeRefund);
+      deliveryRefund = Math.min(Math.max(0, ref - productRefund), deliveryBeforeRefund);
+      netProductRevenue = productBeforeRefund - productRefund;
+      netDeliveryBilled = deliveryBeforeRefund - deliveryRefund;
+      netOrder = Math.max(0, tot - ref);
+    }
+
+    const items = o.order_items ?? [];
+    const pieces = items.reduce((sum, it) => sum + num(it.quantity), 0);
+    const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
+    const netFactor = itemGrossTotal > 0 ? Math.min(1, netProductRevenue / itemGrossTotal) : 1;
+
+    return {
+      sub,
+      del,
+      disc,
+      tot,
+      ref,
+      isFullyRefunded,
+      couponType,
+      deliveryDiscount,
+      productDiscount,
+      deliveryBeforeRefund,
+      productBeforeRefund,
+      productRefund,
+      deliveryRefund,
+      netProductRevenue,
+      netDeliveryBilled,
+      netOrder,
+      items,
+      pieces,
+      itemGrossTotal,
+      netFactor,
+    };
+  }
+
   const currentOrdersAll = orders.filter((o) => o.created_at >= range.startIso && o.created_at <= range.endIso);
   const prevOrdersAll = orders.filter((o) => o.created_at >= range.prevStartIso && o.created_at < range.startIso);
 
@@ -944,94 +1012,121 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     let grossProductSales = 0;
     let promoDiscounts = 0;
     let refunds = 0;
+    let productRefunds = 0;
+    let deliveryRefunds = 0;
     let deliveryBilled = 0;
     let netRevenue = 0;
     let cogs = 0;
     let costedGrossSales = 0;
     let uncostedGrossSales = 0;
     let costedNetSales = 0;
+    let uncostedNetSales = 0;
+    let costedUnits = 0;
     let estCourierCost = 0;
     let gatewayFees = 0;
     let packagingCost = 0;
+    let costedDeliveryBilled = 0;
+    let costedCourierCost = 0;
+    let costedGatewayFees = 0;
+    let costedPackagingCost = 0;
     let freeDeliveryThresholdOrders = 0;
     let freeDeliveryThresholdWaived = 0;
     let freeDeliveryCouponOrders = 0;
     let freeDeliveryCouponWaived = 0;
 
     for (const o of scoped) {
-      const sub = num(o.subtotal);
-      const disc = num(o.discount_amount);
-      const ref = num(o.refund_amount);
-      const del = num(o.delivery_fee);
-      const tot = num(o.total);
-      const netOrder = Math.max(0, tot - ref);
+      const fin = decomposeOrder(o);
 
-      const isFullyRefunded = o.status === "refunded" || ref >= tot;
-      grossProductSales += sub;
-      promoDiscounts += disc;
-      refunds += ref;
-      deliveryBilled += del;
-      netRevenue += netOrder;
-
-      const items = o.order_items ?? [];
-      const pieces = items.reduce((sum, it) => sum + num(it.quantity), 0);
+      grossProductSales += fin.sub;
+      promoDiscounts += fin.productDiscount;
+      refunds += fin.ref;
+      productRefunds += fin.productRefund;
+      deliveryRefunds += fin.deliveryRefund;
+      deliveryBilled += fin.netDeliveryBilled;
+      netRevenue += fin.netOrder;
 
       // Delivery waiver tracking
-      const couponType = o.coupon_code ? couponTypeMap.get(o.coupon_code.toUpperCase()) : undefined;
-      const estimatedFullDelivery = pieces > 0 ? financeSettings.courier_first_piece + financeSettings.courier_extra_piece * (pieces - 1) : 0;
-      if (del === 0 && pieces > 0) {
-        if (couponType === "free_delivery") {
-          freeDeliveryCouponOrders += 1;
-          freeDeliveryCouponWaived += disc > 0 ? disc : estimatedFullDelivery;
-        } else if (sub >= FREE_DELIVERY_FROM) {
+      const estimatedFullDelivery =
+        fin.pieces > 0
+          ? financeSettings.courier_first_piece + financeSettings.courier_extra_piece * (fin.pieces - 1)
+          : 0;
+      if (!fin.isFullyRefunded && fin.pieces > 0) {
+        if (fin.sub >= FREE_DELIVERY_FROM && fin.del === 0) {
           freeDeliveryThresholdOrders += 1;
           freeDeliveryThresholdWaived += estimatedFullDelivery;
+        } else if (fin.couponType === "free_delivery" && (fin.deliveryDiscount > 0 || fin.del === 0)) {
+          freeDeliveryCouponOrders += 1;
+          freeDeliveryCouponWaived += fin.deliveryDiscount > 0 ? fin.deliveryDiscount : estimatedFullDelivery;
         }
       }
 
-      if (!isFullyRefunded) {
+      if (!fin.isFullyRefunded) {
         // Variable fulfillment/payment costs only apply to non-fully-refunded orders
-        if (pieces > 0) {
-          estCourierCost +=
-            financeSettings.courier_first_piece +
-            financeSettings.courier_extra_piece * (pieces - 1) +
-            (o.payment_method === "cod" ? financeSettings.cod_extra_fee : 0);
-        }
-        packagingCost += financeSettings.packaging_cost_per_order;
-        if (o.payment_method === "card") {
-          gatewayFees += netOrder * (financeSettings.card_fee_pct / 100);
-        }
+        const orderCourier =
+          fin.pieces > 0
+            ? financeSettings.courier_first_piece +
+              financeSettings.courier_extra_piece * (fin.pieces - 1) +
+              (o.payment_method === "cod" ? financeSettings.cod_extra_fee : 0)
+            : 0;
+        const orderPkg = financeSettings.packaging_cost_per_order;
+        const orderGateway =
+          o.payment_method === "card" ? fin.netOrder * (financeSettings.card_fee_pct / 100) : 0;
 
-        // Pro-rate product net ratio (after promo discounts & partial refunds) onto line items for honest gross margin
-        const orderProductNet = Math.max(0, sub - disc - ref);
-        const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
-        const netFactor = itemGrossTotal > 0 ? Math.min(1, orderProductNet / itemGrossTotal) : 1;
+        estCourierCost += orderCourier;
+        packagingCost += orderPkg;
+        gatewayFees += orderGateway;
 
-        for (const it of items) {
+        let orderCostedGross = 0;
+        for (const it of fin.items) {
           const qty = num(it.quantity);
           const lineGross = num(it.unit_price) * qty;
-          const lineNet = lineGross * netFactor;
+          const lineNet = lineGross * fin.netFactor;
           const unitCost = resolveCost(it);
           if (unitCost !== null) {
             cogs += unitCost * qty;
             costedGrossSales += lineGross;
             costedNetSales += lineNet;
+            orderCostedGross += lineGross;
+            costedUnits += qty;
           } else {
             uncostedGrossSales += lineGross;
+            uncostedNetSales += lineNet;
           }
         }
+
+        const costedShare = fin.itemGrossTotal > 0 ? orderCostedGross / fin.itemGrossTotal : 0;
+        costedDeliveryBilled += fin.netDeliveryBilled * costedShare;
+        costedCourierCost += orderCourier * costedShare;
+        costedGatewayFees += orderGateway * costedShare;
+        costedPackagingCost += orderPkg * costedShare;
       }
     }
 
     const totalProductSales = costedGrossSales + uncostedGrossSales;
     const costCoveragePct = totalProductSales > 0 ? (costedGrossSales / totalProductSales) * 100 : 100;
+    const netProductSales = Math.max(0, grossProductSales - promoDiscounts - productRefunds);
+    const uncostedProductSales = Math.max(0, netProductSales - costedNetSales);
     const grossProfit = costedNetSales - cogs;
     const grossMarginPct = costedNetSales > 0 ? (grossProfit / costedNetSales) * 100 : null;
 
     const operatingExpenses = periodExpenses.reduce((sum, e) => sum + num(e.amount), 0);
     const deliveryNet = deliveryBilled - estCourierCost;
     const estNetProfit = grossProfit + deliveryBilled - estCourierCost - gatewayFees - packagingCost - operatingExpenses;
-    const netMarginPct = netRevenue > 0 ? (estNetProfit / netRevenue) * 100 : null;
+
+    let netMarginPct: number | null = null;
+    if (costedUnits > 0) {
+      const costedNetRevenue = costedNetSales + costedDeliveryBilled;
+      const opexShare = netProductSales > 0 ? Math.min(1, costedNetSales / netProductSales) : 1;
+      const costedEstNetProfit =
+        grossProfit +
+        costedDeliveryBilled -
+        costedCourierCost -
+        costedGatewayFees -
+        costedPackagingCost -
+        operatingExpenses * opexShare;
+      netMarginPct = costedNetRevenue > 0 ? (costedEstNetProfit / costedNetRevenue) * 100 : null;
+    }
+
     const orderCount = scoped.length;
     const aov = orderCount > 0 ? netRevenue / orderCount : 0;
 
@@ -1040,12 +1135,18 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       grossProductSales,
       promoDiscounts,
       refunds,
+      productRefunds,
+      deliveryRefunds,
+      netProductSales,
+      uncostedProductSales,
       deliveryBilled,
       netRevenue,
       cogs,
       costedGrossSales,
       uncostedGrossSales,
       costedNetSales,
+      uncostedNetSales,
+      costedUnits,
       costCoveragePct,
       grossProfit,
       grossMarginPct,
@@ -1078,8 +1179,9 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
   // ==========================================================================
   const uncostedMap = new Map<string, UncostedSoldItem>();
   for (const o of cur.scoped) {
-    if (o.status === "refunded" || num(o.refund_amount) >= num(o.total)) continue;
-    for (const it of o.order_items ?? []) {
+    const fin = decomposeOrder(o);
+    if (fin.isFullyRefunded) continue;
+    for (const it of fin.items) {
       if (resolveCost(it) !== null) continue;
       const key = `${it.product_slug}::${it.stitching}::${it.size ?? ""}`;
       const existing = uncostedMap.get(key) ?? {
@@ -1169,61 +1271,49 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     const bucket = bucketMap.get(bKey);
     if (!bucket) continue;
 
-    const sub = num(o.subtotal);
-    const disc = num(o.discount_amount);
-    const ref = num(o.refund_amount);
-    const del = num(o.delivery_fee);
-    const tot = num(o.total);
-    const netOrder = Math.max(0, tot - ref);
-    const isFullyRefunded = o.status === "refunded" || ref >= tot;
+    const fin = decomposeOrder(o);
 
     bucket.orders += 1;
-    bucket.netRevenue += netOrder;
-    bucket.discounts += disc;
-    bucket.refunds += ref;
-    bucket.deliveryBilled += del;
+    bucket.netRevenue += fin.netOrder;
+    bucket.discounts += fin.productDiscount;
+    bucket.refunds += fin.ref;
+    bucket.deliveryBilled += fin.netDeliveryBilled;
 
     if (o.payment_method === "card") {
-      bucket.cardCollected += netOrder;
+      bucket.cardCollected += fin.netOrder;
     } else if (o.payment_method === "bank") {
       if (["confirmed", "shipped", "delivered", "partially_refunded"].includes(o.status)) {
-        bucket.bankCollected += netOrder;
+        bucket.bankCollected += fin.netOrder;
       }
     } else if (o.payment_method === "cod") {
-      bucket.advanceDeposits += Math.min(netOrder, num(o.advance_deposit));
+      bucket.advanceDeposits += Math.min(fin.netOrder, num(o.advance_deposit));
       bucket.codBalanceDue += getCodBalanceDue(o);
     }
 
-    if (!isFullyRefunded) {
-      const items = o.order_items ?? [];
-      const pieces = items.reduce((sum, it) => sum + num(it.quantity), 0);
+    if (!fin.isFullyRefunded) {
       const courier =
-        pieces > 0
+        fin.pieces > 0
           ? financeSettings.courier_first_piece +
-            financeSettings.courier_extra_piece * (pieces - 1) +
+            financeSettings.courier_extra_piece * (fin.pieces - 1) +
             (o.payment_method === "cod" ? financeSettings.cod_extra_fee : 0)
           : 0;
-      const gateway = o.payment_method === "card" ? netOrder * (financeSettings.card_fee_pct / 100) : 0;
+      const gateway = o.payment_method === "card" ? fin.netOrder * (financeSettings.card_fee_pct / 100) : 0;
       const pkg = financeSettings.packaging_cost_per_order;
-
-      const orderProductNet = Math.max(0, sub - disc - ref);
-      const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
-      const netFactor = itemGrossTotal > 0 ? Math.min(1, orderProductNet / itemGrossTotal) : 1;
 
       let orderCogs = 0;
       let orderCostedNet = 0;
-      for (const it of items) {
+      for (const it of fin.items) {
         const qty = num(it.quantity);
         const unitCost = resolveCost(it);
         if (unitCost !== null) {
           orderCogs += unitCost * qty;
-          orderCostedNet += num(it.unit_price) * qty * netFactor;
+          orderCostedNet += num(it.unit_price) * qty * fin.netFactor;
         }
       }
       const orderGp = orderCostedNet - orderCogs;
       bucket.cogs += orderCogs;
       bucket.grossProfit += orderGp;
-      bucket.estNetProfit += orderGp + del - courier - gateway - pkg;
+      bucket.estNetProfit += orderGp + fin.netDeliveryBilled - courier - gateway - pkg;
     }
   }
 
@@ -1425,8 +1515,9 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       }
     } else {
       // Products without variant rows
-      const retail = num(p.price_stitched ?? p.price_unstitched);
-      const cost = optNum(p.cost_stitched ?? p.cost_unstitched);
+      const isStitchedFallback = p.price_stitched != null;
+      const retail = isStitchedFallback ? num(p.price_stitched) : num(p.price_unstitched);
+      const cost = isStitchedFallback ? optNum(p.cost_stitched) : optNum(p.cost_unstitched);
       totalSkuCount += 1;
       if (cost !== null) costedSkuCount += 1;
       else if (pStock > 0) productHasFullCost = false;
@@ -1497,6 +1588,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       cogs: number;
       costedRevenue: number;
       costedGrossRevenue: number;
+      costedUnits: number;
       totalGrossRevenue: number;
     }
   >();
@@ -1508,6 +1600,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     revenue: number;
     cogs: number;
     costedRevenue: number;
+    costedUnits: number;
   };
   const catAcc = new Map<string, AccGroup>();
   const fabAcc = new Map<string, AccGroup>();
@@ -1522,45 +1615,55 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     rev: number,
     cogsVal: number,
     costedRevVal: number,
+    costedUnitsVal: number,
   ) {
-    const curG = map.get(key) ?? { key, label, units: 0, revenue: 0, cogs: 0, costedRevenue: 0 };
+    const curG = map.get(key) ?? {
+      key,
+      label,
+      units: 0,
+      revenue: 0,
+      cogs: 0,
+      costedRevenue: 0,
+      costedUnits: 0,
+    };
     curG.units += units;
     curG.revenue += rev;
     curG.cogs += cogsVal;
     curG.costedRevenue += costedRevVal;
+    curG.costedUnits += costedUnitsVal;
     map.set(key, curG);
   }
 
   const stitchStats = {
-    unstitched: { units: 0, revenue: 0, cogs: 0, costedNet: 0, costedGross: 0, totalGross: 0 },
-    stitched: { units: 0, revenue: 0, cogs: 0, costedNet: 0, costedGross: 0, totalGross: 0 },
+    unstitched: { units: 0, revenue: 0, cogs: 0, costedNet: 0, costedGross: 0, costedUnits: 0, totalGross: 0 },
+    stitched: { units: 0, revenue: 0, cogs: 0, costedNet: 0, costedGross: 0, costedUnits: 0, totalGross: 0 },
   };
 
   let fullPriceUnits = 0;
   let fullPriceRevenue = 0;
   let fullPriceCogs = 0;
   let fullPriceCostedRev = 0;
+  let fullPriceCostedUnits = 0;
   let markdownUnits = 0;
   let markdownRevenue = 0;
   let markdownCogs = 0;
   let markdownCostedRev = 0;
+  let markdownCostedUnits = 0;
   let saleMarkdownSavings = 0;
 
   for (const o of cur.scoped) {
-    if (o.status === "refunded" || num(o.refund_amount) >= num(o.total)) continue;
-    const items = o.order_items ?? [];
-    const orderProductNet = Math.max(0, num(o.subtotal) - num(o.discount_amount) - num(o.refund_amount));
-    const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
-    const netFactor = itemGrossTotal > 0 ? Math.min(1, orderProductNet / itemGrossTotal) : 1;
+    const fin = decomposeOrder(o);
+    if (fin.isFullyRefunded) continue;
 
-    for (const it of items) {
+    for (const it of fin.items) {
       const qty = num(it.quantity);
       const unitPrice = num(it.unit_price);
       const grossLine = unitPrice * qty;
-      const netLine = grossLine * netFactor;
+      const netLine = grossLine * fin.netFactor;
       const unitCost = resolveCost(it);
       const lineCogs = unitCost !== null ? unitCost * qty : 0;
       const lineCostedNet = unitCost !== null ? netLine : 0;
+      const lineCostedUnits = unitCost !== null ? qty : 0;
 
       const prod =
         (it.product_id ? productById.get(it.product_id) : undefined) ?? productBySlug.get(it.product_slug);
@@ -1579,6 +1682,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         cogs: 0,
         costedRevenue: 0,
         costedGrossRevenue: 0,
+        costedUnits: 0,
         totalGrossRevenue: 0,
       };
       pEntry.units += qty;
@@ -1588,6 +1692,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         pEntry.cogs += lineCogs;
         pEntry.costedRevenue += lineCostedNet;
         pEntry.costedGrossRevenue += grossLine;
+        pEntry.costedUnits += qty;
       }
       prodStatsMap.set(it.product_slug, pEntry);
 
@@ -1600,6 +1705,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         stitchStats[stKey].cogs += lineCogs;
         stitchStats[stKey].costedNet += lineCostedNet;
         stitchStats[stKey].costedGross += grossLine;
+        stitchStats[stKey].costedUnits += qty;
       }
 
       // Size demand
@@ -1623,6 +1729,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         if (unitCost !== null) {
           markdownCogs += lineCogs;
           markdownCostedRev += lineCostedNet;
+          markdownCostedUnits += qty;
         }
       } else {
         fullPriceUnits += qty;
@@ -1630,6 +1737,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         if (unitCost !== null) {
           fullPriceCogs += lineCogs;
           fullPriceCostedRev += lineCostedNet;
+          fullPriceCostedUnits += qty;
         }
       }
 
@@ -1647,25 +1755,26 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         netLine,
         lineCogs,
         lineCostedNet,
+        lineCostedUnits,
       );
 
       const fabric = prod?.fabric?.trim() || "Unspecified";
-      addAcc(fabAcc, fabric.toLowerCase(), fabric, qty, netLine, lineCogs, lineCostedNet);
+      addAcc(fabAcc, fabric.toLowerCase(), fabric, qty, netLine, lineCogs, lineCostedNet, lineCostedUnits);
 
       const sub = prod?.subcategory?.trim() || "General";
-      addAcc(subAcc, sub.toLowerCase(), sub, qty, netLine, lineCogs, lineCostedNet);
+      addAcc(subAcc, sub.toLowerCase(), sub, qty, netLine, lineCogs, lineCostedNet, lineCostedUnits);
 
       const cgKey = prod?.colour_group || `single:${it.product_slug}`;
       const cgLabel = prod?.colour_group
         ? `${(prod.name || it.product_name).replace(/\s*\([^)]*\)\s*$/, "")} (colour family)`
         : prod?.name ?? it.product_name.split(" — ")[0];
-      addAcc(grpAcc, cgKey, cgLabel, qty, netLine, lineCogs, lineCostedNet);
+      addAcc(grpAcc, cgKey, cgLabel, qty, netLine, lineCogs, lineCostedNet, lineCostedUnits);
     }
   }
 
   const topProducts: ProductProfitabilityRow[] = Array.from(prodStatsMap.values()).map((r) => {
     const prod = productBySlug.get(r.slug);
-    const hasCost = r.costedRevenue > 0;
+    const hasCost = r.costedUnits > 0;
     const gp = hasCost ? r.costedRevenue - r.cogs : null;
     const marginPct = gp !== null && r.costedRevenue > 0 ? (gp / r.costedRevenue) * 100 : null;
     return {
@@ -1692,7 +1801,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     const totalRev = arr.reduce((s, x) => s + x.revenue, 0);
     return arr
       .map((x) => {
-        const gp = x.costedRevenue > 0 ? x.costedRevenue - x.cogs : null;
+        const gp = x.costedUnits > 0 ? x.costedRevenue - x.cogs : null;
         return {
           key: x.key,
           label: x.label,
@@ -1710,7 +1819,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
   const totalStitchRev = stitchStats.unstitched.revenue + stitchStats.stitched.revenue;
   const stitchingMix: StitchingComparisonRow[] = (["stitched", "unstitched"] as const).map((k) => {
     const st = stitchStats[k];
-    const gp = st.costedNet > 0 ? st.costedNet - st.cogs : null;
+    const gp = st.costedUnits > 0 ? st.costedNet - st.cogs : null;
     return {
       stitching: k,
       label: k === "stitched" ? "Stitched (Ready to Wear)" : "Unstitched (3-Piece)",
@@ -1763,6 +1872,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       netSpend: number;
       cogs: number;
       costedProductNet: number;
+      costedUnits: number;
       earliestInPeriod: string;
     }
   >();
@@ -1780,27 +1890,24 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       netSpend: 0,
       cogs: 0,
       costedProductNet: 0,
+      costedUnits: 0,
       earliestInPeriod: o.created_at,
     };
-    const netOrder = Math.max(0, num(o.total) - num(o.refund_amount));
+    const fin = decomposeOrder(o);
     existing.orders += 1;
-    existing.netSpend += netOrder;
+    existing.netSpend += fin.netOrder;
     if (o.created_at < existing.earliestInPeriod) {
       existing.earliestInPeriod = o.created_at;
     }
 
-    if (o.status !== "refunded" && num(o.refund_amount) < num(o.total)) {
-      const items = o.order_items ?? [];
-      const orderProductNet = Math.max(0, num(o.subtotal) - num(o.discount_amount) - num(o.refund_amount));
-      const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
-      const netFactor = itemGrossTotal > 0 ? Math.min(1, orderProductNet / itemGrossTotal) : 1;
-
-      for (const it of items) {
+    if (!fin.isFullyRefunded) {
+      for (const it of fin.items) {
         const qty = num(it.quantity);
         const uc = resolveCost(it);
         if (uc !== null) {
           existing.cogs += uc * qty;
-          existing.costedProductNet += num(it.unit_price) * qty * netFactor;
+          existing.costedProductNet += num(it.unit_price) * qty * fin.netFactor;
+          existing.costedUnits += qty;
         }
       }
     }
@@ -1833,7 +1940,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       city: c.city,
       orders: c.orders,
       netSpend: c.netSpend,
-      estGrossProfit: c.costedProductNet > 0 ? c.costedProductNet - c.cogs : null,
+      estGrossProfit: c.costedUnits > 0 ? c.costedProductNet - c.cogs : null,
       isReturning,
     });
   }
@@ -1854,6 +1961,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       revenue: number;
       cogs: number;
       costedNet: number;
+      costedUnits: number;
       codOrders: number;
       cityCounts: Map<string, number>;
     }
@@ -1870,26 +1978,24 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       discountGiven: number;
       cogs: number;
       costedNet: number;
+      costedUnits: number;
     }
   >();
 
   for (const o of cur.scoped) {
-    const netOrder = Math.max(0, num(o.total) - num(o.refund_amount));
-    const isFullyRefunded = o.status === "refunded" || num(o.refund_amount) >= num(o.total);
+    const fin = decomposeOrder(o);
 
     let orderCogs = 0;
     let orderCostedNet = 0;
-    if (!isFullyRefunded) {
-      const items = o.order_items ?? [];
-      const orderProductNet = Math.max(0, num(o.subtotal) - num(o.discount_amount) - num(o.refund_amount));
-      const itemGrossTotal = items.reduce((s, it) => s + num(it.unit_price) * num(it.quantity), 0);
-      const netFactor = itemGrossTotal > 0 ? Math.min(1, orderProductNet / itemGrossTotal) : 1;
-      for (const it of items) {
+    let orderCostedUnits = 0;
+    if (!fin.isFullyRefunded) {
+      for (const it of fin.items) {
         const qty = num(it.quantity);
         const uc = resolveCost(it);
         if (uc !== null) {
           orderCogs += uc * qty;
-          orderCostedNet += num(it.unit_price) * qty * netFactor;
+          orderCostedNet += num(it.unit_price) * qty * fin.netFactor;
+          orderCostedUnits += qty;
         }
       }
     }
@@ -1901,13 +2007,15 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       revenue: 0,
       cogs: 0,
       costedNet: 0,
+      costedUnits: 0,
       codOrders: 0,
       cityCounts: new Map(),
     };
     dEntry.orders += 1;
-    dEntry.revenue += netOrder;
+    dEntry.revenue += fin.netOrder;
     dEntry.cogs += orderCogs;
     dEntry.costedNet += orderCostedNet;
+    dEntry.costedUnits += orderCostedUnits;
     if (o.payment_method === "cod") dEntry.codOrders += 1;
     const cName = o.city?.trim() || dName;
     dEntry.cityCounts.set(cName, (dEntry.cityCounts.get(cName) ?? 0) + 1);
@@ -1916,7 +2024,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
     const cKey = `${cName.toLowerCase()}::${dName}`;
     const cEntry = cityMap.get(cKey) ?? { city: cName, district: dName, orders: 0, revenue: 0 };
     cEntry.orders += 1;
-    cEntry.revenue += netOrder;
+    cEntry.revenue += fin.netOrder;
     cityMap.set(cKey, cEntry);
 
     if (o.coupon_code) {
@@ -1929,12 +2037,14 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         discountGiven: 0,
         cogs: 0,
         costedNet: 0,
+        costedUnits: 0,
       };
       cp.uses += 1;
-      cp.revenue += netOrder;
-      cp.discountGiven += num(o.discount_amount);
+      cp.revenue += fin.netOrder;
+      cp.discountGiven += fin.disc;
       cp.cogs += orderCogs;
       cp.costedNet += orderCostedNet;
+      cp.costedUnits += orderCostedUnits;
       couponAccMap.set(code, cp);
     }
   }
@@ -1949,7 +2059,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
           topCity = city;
         }
       }
-      const gp = d.costedNet > 0 ? d.costedNet - d.cogs : null;
+      const gp = d.costedUnits > 0 ? d.costedNet - d.cogs : null;
       return {
         district: d.district,
         topCity,
@@ -1969,7 +2079,7 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
 
   const couponRows: CouponRoiRow[] = Array.from(couponAccMap.values())
     .map((c) => {
-      const gp = c.costedNet > 0 ? c.costedNet - c.cogs : null;
+      const gp = c.costedUnits > 0 ? c.costedNet - c.cogs : null;
       return {
         code: c.code,
         discountType: c.discountType,
@@ -2132,6 +2242,11 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       grossProductSales: Math.round(cur.grossProductSales),
       promoDiscounts: Math.round(cur.promoDiscounts),
       refunds: Math.round(cur.refunds),
+      productRefunds: Math.round(cur.productRefunds),
+      deliveryRefunds: Math.round(cur.deliveryRefunds),
+      netProductSales: Math.round(cur.netProductSales),
+      costedProductSales: Math.round(cur.costedNetSales),
+      uncostedProductSales: Math.round(cur.uncostedProductSales),
       deliveryBilled: Math.round(cur.deliveryBilled),
       netRevenue: Math.round(cur.netRevenue),
       cogs: Math.round(cur.cogs),
@@ -2190,13 +2305,13 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
       fullPriceUnits,
       fullPriceRevenue: Math.round(fullPriceRevenue),
       fullPriceMarginPct:
-        fullPriceCostedRev > 0
+        fullPriceCostedUnits > 0 && fullPriceCostedRev > 0
           ? Number((((fullPriceCostedRev - fullPriceCogs) / fullPriceCostedRev) * 100).toFixed(1))
           : null,
       markdownUnits,
       markdownRevenue: Math.round(markdownRevenue),
       markdownMarginPct:
-        markdownCostedRev > 0
+        markdownCostedUnits > 0 && markdownCostedRev > 0
           ? Number((((markdownCostedRev - markdownCogs) / markdownCostedRev) * 100).toFixed(1))
           : null,
     },

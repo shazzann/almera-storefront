@@ -19,11 +19,21 @@ export function InsightsPnlSummary({
   const waterfallRows = [
     { label: "Gross Product Sales", amount: pnl.grossProductSales, tone: "normal" as const },
     { label: "Promo Discounts", amount: -pnl.promoDiscounts, tone: "deduct" as const },
-    { label: "Refunds", amount: -pnl.refunds, tone: "deduct" as const },
-    { label: "Delivery Billed to Customers", amount: pnl.deliveryBilled, tone: "add" as const },
-    { label: "Net Revenue", amount: pnl.netRevenue, tone: "subtotal" as const },
+    { label: "Product Refunds", amount: -pnl.productRefunds, tone: "deduct" as const },
+    { label: "Net Product Sales", amount: pnl.netProductSales, tone: "subtotal" as const },
+    ...(pnl.uncostedProductSales > 0
+      ? [
+          {
+            label: "Uncosted Product Sales (excluded)",
+            amount: -pnl.uncostedProductSales,
+            tone: "muted" as const,
+          },
+          { label: "Costed Product Sales", amount: pnl.costedProductSales, tone: "normal" as const },
+        ]
+      : []),
     { label: "Product COGS (Costed Items)", amount: -pnl.cogs, tone: "deduct" as const },
     { label: "Gross Profit", amount: pnl.grossProfit, tone: "subtotal" as const },
+    { label: "Delivery Billed (Net)", amount: pnl.deliveryBilled, tone: "add" as const },
     { label: "Est. Actual Courier Charges", amount: -pnl.estCourierCost, tone: "deduct" as const },
     { label: "Payments.lk Gateway Fees", amount: -pnl.gatewayFees, tone: "deduct" as const },
     { label: "Packaging Cost", amount: -pnl.packagingCost, tone: "deduct" as const },
@@ -38,7 +48,9 @@ export function InsightsPnlSummary({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
               <h3 className="text-[0.95rem] font-semibold">Profit & Loss Waterfall</h3>
-              <p className="text-[0.78rem] text-ink/60">From gross sales down to net profit</p>
+              <p className="text-[0.78rem] text-ink/60 tabular-nums">
+                Net Revenue: {formatLKR(pnl.netRevenue)} (product + net delivery)
+              </p>
             </div>
             <span
               className={`rounded-full px-2.5 py-1 text-[0.75rem] font-semibold tabular-nums ${
@@ -54,6 +66,7 @@ export function InsightsPnlSummary({
             {waterfallRows.map((row) => {
               const isSub = row.tone === "subtotal";
               const isTotal = row.tone === "total";
+              const isMuted = row.tone === "muted";
               const formatted =
                 row.amount < 0 ? `−${formatLKR(Math.abs(row.amount))}` : formatLKR(row.amount);
               return (
@@ -64,7 +77,9 @@ export function InsightsPnlSummary({
                       ? "mt-1 rounded-xl bg-ink px-3 py-2.5 font-semibold text-ivory"
                       : isSub
                         ? "font-semibold text-ink"
-                        : "text-ink/80"
+                        : isMuted
+                          ? "text-ink/55 italic"
+                          : "text-ink/80"
                   }`}
                 >
                   <span>{row.label}</span>

@@ -305,10 +305,379 @@ describe("computeInsightsReport financial & apparel metrics", () => {
     // estNetProfit = 6000 + 1100 - 950 - 509.25 - 150 - 1000 = 4490.75 -> 4491
     assert.equal(report.pnl.deliveryNet, 150);
     assert.equal(report.pnl.estNetProfit, 4491);
+    assert.equal(report.pnl.netProductSales, 22000);
+    assert.equal(report.pnl.uncostedProductSales, 8000);
+    assert.equal(report.pnl.costedProductSales, 14000);
+    // Costed-basis netMarginPct: (6000 + 550 - 450 - 509.25 - 75 - 1000 * (14000/22000)) / 14550 = 33.5%
+    assert.equal(report.kpis.netMarginPct, 33.5);
 
     // CSV breakdown includes BOM and period rows
     const csv = buildInsightsBreakdownCsv(report);
     assert.ok(csv.startsWith("\uFEFF"));
     assert.ok(csv.includes("5 Dec"));
+  });
+
+  it("does not reduce product gross margin for free_delivery coupons", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const orderWithFreeShip: RawOrder = {
+      id: "ord-fs",
+      order_number: "ALM-20001",
+      customer_name: "Nadia",
+      phone: "0772223344",
+      city: "Colombo",
+      district: "Colombo",
+      subtotal: 10000,
+      delivery_fee: 550,
+      coupon_code: "FREESHIP",
+      discount_amount: 550,
+      total: 10000,
+      payment_method: "cod",
+      status: "delivered",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-fs",
+          product_id: "prod-1",
+          product_slug: "lilac-lawn",
+          product_name: "Lilac lawn — Unstitched",
+          stitching: "unstitched",
+          unit_price: 10000,
+          quantity: 1,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [orderWithFreeShip],
+      itemCostSnapshots: [],
+      products,
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [{ code: "FREESHIP", discount_type: "free_delivery" }],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["lilac-lawn"]),
+    });
+
+    assert.equal(report.kpis.grossProfit, 4000);
+    assert.equal(report.kpis.grossMarginPct, 40.0);
+    assert.equal(report.pnl.promoDiscounts, 0);
+    assert.equal(report.pnl.deliveryBilled, 0);
+    assert.equal(report.pnl.deliveryNet, -500);
+    assert.equal(report.pnl.freeDeliveryCouponOrders, 1);
+    assert.equal(report.pnl.freeDeliveryCouponWaived, 550);
+    assert.equal(report.coupons.rows[0].postDiscountMarginPct, 40.0);
+  });
+
+  it("excludes delivery from fully refunded orders so KPIs and timeline agree with zero phantom profit", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const refundedOrder: RawOrder = {
+      id: "ord-ref",
+      order_number: "ALM-20002",
+      customer_name: "Sara",
+      phone: "0773334455",
+      city: "Kandy",
+      district: "Kandy",
+      subtotal: 10000,
+      delivery_fee: 550,
+      discount_amount: 0,
+      refund_amount: 10550,
+      total: 10550,
+      payment_method: "cod",
+      status: "refunded",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-ref",
+          product_id: "prod-1",
+          product_slug: "lilac-lawn",
+          product_name: "Lilac lawn — Unstitched",
+          stitching: "unstitched",
+          unit_price: 10000,
+          quantity: 1,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [refundedOrder],
+      itemCostSnapshots: [],
+      products,
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["lilac-lawn"]),
+    });
+
+    assert.equal(report.pnl.deliveryBilled, 0);
+    assert.equal(report.pnl.estNetProfit, 0);
+    assert.equal(report.timeline.reduce((s, b) => s + b.estNetProfit, 0), 0);
+  });
+
+  it("splits partial refunds exceeding product subtotal between productRefunds and deliveryRefunds", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const partialRefOrder: RawOrder = {
+      id: "ord-pref",
+      order_number: "ALM-20003",
+      customer_name: "Hafsa",
+      phone: "0774445566",
+      city: "Galle",
+      district: "Galle",
+      subtotal: 10000,
+      delivery_fee: 550,
+      discount_amount: 0,
+      refund_amount: 10200,
+      total: 10550,
+      payment_method: "cod",
+      status: "partially_refunded",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-pref",
+          product_id: "prod-1",
+          product_slug: "lilac-lawn",
+          product_name: "Lilac lawn — Unstitched",
+          stitching: "unstitched",
+          unit_price: 10000,
+          quantity: 1,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [partialRefOrder],
+      itemCostSnapshots: [],
+      products,
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["lilac-lawn"]),
+    });
+
+    assert.equal(report.pnl.productRefunds, 10000);
+    assert.equal(report.pnl.deliveryRefunds, 200);
+    assert.equal(report.pnl.deliveryBilled, 350);
+    assert.equal(report.pnl.netProductSales + report.pnl.deliveryBilled, report.pnl.netRevenue);
+  });
+
+  it("returns null grossMarginPct and netMarginPct when cost coverage is 0%", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const uncostedOrder: RawOrder = {
+      id: "ord-unc",
+      order_number: "ALM-20004",
+      customer_name: "Zara",
+      phone: "0775556677",
+      city: "Colombo",
+      district: "Colombo",
+      subtotal: 8000,
+      delivery_fee: 550,
+      discount_amount: 0,
+      total: 8550,
+      payment_method: "cod",
+      status: "delivered",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-unc",
+          product_id: "prod-2",
+          product_slug: "uncosted-denim",
+          product_name: "Classic jeans — Stitched (Size 28)",
+          stitching: "stitched",
+          size: "28",
+          unit_price: 8000,
+          quantity: 1,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [uncostedOrder],
+      itemCostSnapshots: [],
+      products,
+      categories: [{ slug: "western", name: "Western" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["uncosted-denim"]),
+    });
+
+    assert.equal(report.kpis.grossMarginPct, null);
+    assert.equal(report.kpis.netMarginPct, null);
+  });
+
+  it("keeps netMarginPct on costed basis when paired with a large uncosted card order", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const costedOrder: RawOrder = {
+      id: "ord-c",
+      order_number: "ALM-20005",
+      customer_name: "Amina",
+      phone: "0776667788",
+      city: "Colombo",
+      district: "Colombo",
+      subtotal: 14000,
+      delivery_fee: 550,
+      discount_amount: 0,
+      total: 14550,
+      payment_method: "card",
+      status: "delivered",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-c",
+          product_id: "prod-1",
+          product_slug: "lilac-lawn",
+          product_name: "Lilac lawn — Stitched (Size XL)",
+          stitching: "stitched",
+          size: "XL",
+          unit_price: 14000,
+          quantity: 1,
+        },
+      ],
+    };
+    const bigUncostedCardOrder: RawOrder = {
+      id: "ord-big-unc",
+      order_number: "ALM-20006",
+      customer_name: "Maya",
+      phone: "0777778899",
+      city: "Colombo",
+      district: "Colombo",
+      subtotal: 80000,
+      delivery_fee: 0,
+      discount_amount: 0,
+      total: 80000,
+      payment_method: "card",
+      status: "delivered",
+      created_at: "2026-12-09T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-big-unc",
+          product_id: "prod-2",
+          product_slug: "uncosted-denim",
+          product_name: "Classic jeans — Stitched (Size 28)",
+          stitching: "stitched",
+          size: "28",
+          unit_price: 8000,
+          quantity: 10,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [costedOrder, bigUncostedCardOrder],
+      itemCostSnapshots: [{ order_item_id: "oi-c", unit_cost: 8000, cost_source: "manual" }],
+      products,
+      categories: [
+        { slug: "lawns", name: "Lawns" },
+        { slug: "western", name: "Western" },
+      ],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["lilac-lawn", "uncosted-denim"]),
+    });
+
+    // Costed order net profit: 6000 + 550 - 450 - 509.25 - 75 = 5515.75 / 14550 = 37.9%
+    assert.equal(report.kpis.netMarginPct, 37.9);
+  });
+
+  it("treats 100%-discounted costed orders as losses rather than refunded or uncosted", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const freeVoucherOrder: RawOrder = {
+      id: "ord-100off",
+      order_number: "ALM-20007",
+      customer_name: "Rizna",
+      phone: "0778889900",
+      city: "Colombo",
+      district: "Colombo",
+      subtotal: 10000,
+      delivery_fee: 0,
+      discount_amount: 10000,
+      total: 0,
+      payment_method: "cod",
+      status: "delivered",
+      created_at: "2026-12-08T06:00:00.000Z",
+      order_items: [
+        {
+          id: "oi-100off",
+          product_id: "prod-1",
+          product_slug: "lilac-lawn",
+          product_name: "Lilac lawn — Unstitched",
+          stitching: "unstitched",
+          unit_price: 10000,
+          quantity: 1,
+        },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [freeVoucherOrder],
+      itemCostSnapshots: [],
+      products,
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(["lilac-lawn"]),
+    });
+
+    assert.equal(report.kpis.grossProfit, -6000);
+    assert.equal(report.topProducts[0].grossProfit, -6000);
+    assert.equal(report.topProducts[0].marginPct, null);
+  });
+
+  it("does not mix stitched price with unstitched cost in inventory valuation fallback without variants", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const noVariantProduct: RawProduct = {
+      id: "prod-nv",
+      slug: "no-variant-suit",
+      name: "No Variant Suit",
+      categories: ["lawns"],
+      colour: "Ivory",
+      fabric: "Lawn",
+      price_unstitched: 9000,
+      price_stitched: 13000,
+      cost_unstitched: 5000,
+      cost_stitched: null,
+      stock: 5,
+      is_active: true,
+      product_variants: [],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [],
+      itemCostSnapshots: [],
+      products: [noVariantProduct],
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(),
+    });
+
+    assert.equal(report.inventory.stockValueAtCost, 0);
+    assert.equal(report.inventory.stockValueAtRetail, 65000);
+    assert.equal(report.inventory.projectedMarginPct, null);
   });
 });

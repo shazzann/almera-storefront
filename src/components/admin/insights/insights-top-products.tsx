@@ -145,7 +145,11 @@ export function InsightsTopProducts({ rows }: { rows: ProductProfitabilityRow[] 
                         r.marginPct,
                       )}`}
                     >
-                      {r.marginPct !== null ? `${r.marginPct.toFixed(1)}%` : "No cost"}
+                      {r.marginPct !== null
+                        ? `${r.marginPct.toFixed(1)}%`
+                        : r.grossProfit !== null
+                          ? "—"
+                          : "No cost"}
                     </span>
                   </td>
                   <td className="py-2.5 text-right tabular-nums">

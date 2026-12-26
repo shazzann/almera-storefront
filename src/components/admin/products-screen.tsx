@@ -271,17 +271,63 @@ function ProductGroupCard({ colours, matching, onOpen }: { colours: ProductRow[]
   );
 }
 
-function productMarginPct(p: ProductRow): number | null {
-  const pairs: Array<{ price: number; cost: number }> = [];
-  if (p.price_unstitched != null && p.cost_unstitched != null && num(p.price_unstitched) > 0) {
-    pairs.push({ price: num(p.price_unstitched), cost: num(p.cost_unstitched) });
+function productPricingRange(p: ProductRow): {
+  minMarkup: number | null;
+  maxMarkup: number | null;
+  minMargin: number;
+  maxMargin: number;
+  partial: boolean;
+} | null {
+  const margins: number[] = [];
+  const markups: number[] = [];
+  let hasMissing = false;
+  const variants = p.product_variants ?? [];
+
+  const pushPair = (price: number, cost: number) => {
+    margins.push(((price - cost) / price) * 100);
+    if (cost > 0) {
+      markups.push(((price - cost) / cost) * 100);
+    }
+  };
+
+  if (p.price_unstitched != null && num(p.price_unstitched) > 0) {
+    const price = num(p.price_unstitched);
+    const activeUnstitched = variants.find((v) => v.stitching === "unstitched");
+    const cost = activeUnstitched?.cost_override ?? p.cost_unstitched;
+    if (cost != null) {
+      pushPair(price, num(cost));
+    } else {
+      hasMissing = true;
+    }
   }
-  if (p.price_stitched != null && p.cost_stitched != null && num(p.price_stitched) > 0) {
-    pairs.push({ price: num(p.price_stitched), cost: num(p.cost_stitched) });
+
+  if (p.price_stitched != null && num(p.price_stitched) > 0) {
+    const price = num(p.price_stitched);
+    const stitchedVariants = variants.filter((v) => v.stitching === "stitched");
+    if (stitchedVariants.length > 0) {
+      for (const v of stitchedVariants) {
+        const cost = v.cost_override ?? p.cost_stitched;
+        if (cost != null) {
+          pushPair(price, num(cost));
+        } else {
+          hasMissing = true;
+        }
+      }
+    } else if (p.cost_stitched != null) {
+      pushPair(price, num(p.cost_stitched));
+    } else {
+      hasMissing = true;
+    }
   }
-  if (pairs.length === 0) return null;
-  const first = pairs[0];
-  return ((first.price - first.cost) / first.price) * 100;
+
+  if (margins.length === 0) return null;
+  return {
+    minMarkup: markups.length > 0 ? Math.min(...markups) : null,
+    maxMarkup: markups.length > 0 ? Math.max(...markups) : null,
+    minMargin: Math.min(...margins),
+    maxMargin: Math.max(...margins),
+    partial: hasMissing,
+  };
 }
 
 function ProductRowCard({ product: p, inGroup = false, onStock }: { product: ProductRow; inGroup?: boolean; onStock: () => void }) {
@@ -290,7 +336,7 @@ function ProductRowCard({ product: p, inGroup = false, onStock }: { product: Pro
   const state = stockState(p);
   const hidden = p.is_active === false;
   const editId = p.id ?? p.slug;
-  const marginPct = productMarginPct(p);
+  const pricing = productPricingRange(p);
 
   return (
     <div className="flex overflow-hidden rounded-[1.25rem] border border-line bg-ivory">
@@ -305,17 +351,22 @@ function ProductRowCard({ product: p, inGroup = false, onStock }: { product: Pro
           <span className="line-clamp-2 leading-snug font-medium">{inGroup ? p.colour || p.name : label}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[0.92rem] font-semibold tabular-nums">{formatLKR(fromPrice(p))}</span>
-            {marginPct !== null ? (
+            {pricing !== null ? (
               <span
                 className={`rounded-full px-2 py-0.5 text-[0.72rem] font-semibold tabular-nums ${
-                  marginPct >= 35
+                  pricing.minMargin >= 35
                     ? "bg-sage-soft text-sage-deep"
-                    : marginPct >= 15
+                    : pricing.minMargin >= 15
                       ? "bg-gold/18 text-gold-deep"
                       : "bg-[#a5432f]/12 text-[#a5432f]"
                 }`}
               >
-                {marginPct.toFixed(0)}% margin
+                {pricing.minMarkup !== null && pricing.maxMarkup !== null
+                  ? Math.round(pricing.minMarkup) === Math.round(pricing.maxMarkup)
+                    ? `${Math.round(pricing.minMarkup)}% markup`
+                    : `${Math.round(pricing.minMarkup)}–${Math.round(pricing.maxMarkup)}% markup`
+                  : `${Math.round(pricing.minMargin)}% margin`}
+                {pricing.partial ? " (partial)" : ""}
               </span>
             ) : (
               <span className="rounded-full bg-mist px-2 py-0.5 text-[0.72rem] font-medium text-ink/55">

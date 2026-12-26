@@ -159,7 +159,17 @@ export function InsightsGeographyCoupons({
                       <td className="py-2 text-right text-[#a5432f] tabular-nums">
                         −{formatLKR(Math.round(c.discountGiven))}
                       </td>
-                      <td className="py-2 text-right font-semibold text-sage-deep tabular-nums">
+                      <td
+                        className={`py-2 text-right font-semibold tabular-nums ${
+                          c.postDiscountMarginPct === null
+                            ? "text-ink/55"
+                            : c.postDiscountMarginPct >= 35
+                              ? "text-sage-deep"
+                              : c.postDiscountMarginPct >= 15
+                                ? "text-gold-deep"
+                                : "text-[#a5432f]"
+                        }`}
+                      >
                         {c.postDiscountMarginPct !== null ? `${c.postDiscountMarginPct.toFixed(1)}%` : "—"}
                       </td>
                     </tr>

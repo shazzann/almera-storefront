@@ -735,6 +735,7 @@ function MarginPreview({ priceStr, costStr }: { priceStr: string; costStr: strin
   const cost = num(costStr);
   const profit = price - cost;
   const margin = (profit / price) * 100;
+  const markup = cost > 0 ? (profit / cost) * 100 : null;
   const bad = profit <= 0;
   return (
     <p
@@ -743,7 +744,8 @@ function MarginPreview({ priceStr, costStr }: { priceStr: string; costStr: strin
       }`}
     >
       {bad ? "Warning — cost ≥ price: " : "Unit profit: "}
-      <strong>{formatLKR(profit)}</strong> · {margin.toFixed(1)}% margin
+      <strong>{formatLKR(profit)}</strong>
+      {markup !== null ? ` · ${Math.round(markup)}% markup` : ""} · {margin.toFixed(1)}% margin
     </p>
   );
 }

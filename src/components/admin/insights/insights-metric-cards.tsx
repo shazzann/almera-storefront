@@ -64,8 +64,10 @@ export function InsightsMetricCards({ kpis }: { kpis: InsightsReport["kpis"] }) 
       dark: false,
       sub:
         kpis.netMarginPct !== null
-          ? `${kpis.netMarginPct}% net margin (after fees & opex)`
-          : "0% net margin",
+          ? `${kpis.netMarginPct}% net margin${
+              kpis.costCoveragePct < 100 ? " (costed basis)" : " (after fees & opex)"
+            }`
+          : "No costed items yet",
     },
     {
       label: "Product COGS",

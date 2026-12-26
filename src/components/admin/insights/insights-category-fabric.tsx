@@ -67,7 +67,17 @@ export function InsightsCategoryFabric({
                   <div className="flex items-center gap-2.5 text-[0.8rem] tabular-nums">
                     <span className="text-ink/60">COGS {formatLKR(Math.round(r.cogs))}</span>
                     <span className="font-semibold">{formatLKR(Math.round(r.revenue))}</span>
-                    <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[0.72rem] font-semibold text-sage-deep">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[0.72rem] font-semibold ${
+                        r.marginPct === null
+                          ? "bg-mist text-ink/55"
+                          : r.marginPct >= 35
+                            ? "bg-sage-soft text-sage-deep"
+                            : r.marginPct >= 15
+                              ? "bg-gold/18 text-gold-deep"
+                              : "bg-[#a5432f]/12 text-[#a5432f]"
+                      }`}
+                    >
                       {r.marginPct !== null ? `${r.marginPct.toFixed(1)}%` : "—"}
                     </span>
                   </div>

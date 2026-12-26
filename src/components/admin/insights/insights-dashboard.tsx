@@ -154,7 +154,7 @@ export function InsightsDashboard() {
                   </p>
                   <p className="mt-0.5 text-[0.8rem] text-ink/70">
                     Uncosted items ({formatLKR(report.kpis.uncostedProductRevenue)}) are excluded from Gross
-                    Margin % so margins are never artificially inflated.
+                    & Net Margin % so margins stay accurate.
                   </p>
                 </div>
               </div>
