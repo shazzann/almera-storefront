@@ -143,8 +143,11 @@ export function isCdnUrl(url: string | null | undefined): boolean {
   return url.startsWith(cdnHost) || (Boolean(supabaseHost) && url.startsWith(supabaseHost));
 }
 
-/** Widths of the smaller copies saved next to every uploaded WebP photo. The original is up to 1200px. */
-export const IMAGE_VARIANT_WIDTHS = [320, 640, 960] as const;
+/** Every uploaded WebP photo is stored twice: the original (up to 1200px) and this small copy. */
+export const IMAGE_VARIANT_WIDTHS = [320] as const;
+
+/** Copies older uploads may still have. Never shown or created any more, only deleted along with their photo. */
+const RETIRED_VARIANT_WIDTHS = [640, 960] as const;
 
 const VARIANT_SUFFIX = /-w\d+\.webp$/;
 
@@ -153,17 +156,18 @@ export function hasVariants(path: string): boolean {
   return path.endsWith(".webp") && !VARIANT_SUFFIX.test(path);
 }
 
-/** "products/abc.webp" becomes "products/abc-w640.webp". */
+/** "products/abc.webp" becomes "products/abc-w320.webp". */
 export function variantPath(path: string, width: number): string {
   return path.replace(/\.webp$/, `-w${width}.webp`);
 }
 
 /** A photo's own path plus its smaller copies, for deleting them together. */
 export function withVariantPaths(paths: string[]): string[] {
-  return paths.flatMap((p) => (hasVariants(p) ? [p, ...IMAGE_VARIANT_WIDTHS.map((w) => variantPath(p, w))] : [p]));
+  const widths = [...IMAGE_VARIANT_WIDTHS, ...RETIRED_VARIANT_WIDTHS];
+  return paths.flatMap((p) => (hasVariants(p) ? [p, ...widths.map((w) => variantPath(p, w))] : [p]));
 }
 
-/** The smallest stored copy that is at least `width` pixels wide, falling back to the original. */
+/** The 320px copy when `width` is 320px or less, otherwise the original. */
 export function cdnImageForWidth(url: string, width: number): string {
   const [base, query] = url.split("?");
   if (!hasVariants(base)) return url;

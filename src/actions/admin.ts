@@ -1321,7 +1321,7 @@ export async function uploadProductImageAction(
       return { ok: false, error: uploadError.message };
     }
 
-    // Smaller copies for thumbnails and phone grids. The store falls back to the original if one is missing.
+    // The 320px copy for small thumbnails. The store falls back to the original if one is missing.
     if (hasVariants(path)) {
       await Promise.all(
         IMAGE_VARIANT_WIDTHS.map(async (width) => {
@@ -1330,7 +1330,7 @@ export async function uploadProductImageAction(
             .from("product-images")
             .upload(variantPath(path, width), small, { contentType: "image/webp", cacheControl: "31536000", upsert: true });
         }),
-      ).catch((err) => console.error("[upload] Smaller copies failed:", err));
+      ).catch((err) => console.error("[upload] 320px copy failed:", err));
     }
 
     const url = buildImageUrl(path);

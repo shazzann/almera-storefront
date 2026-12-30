@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import ./src/lib/seo/__tests__/register-loader.mjs --test src/lib/seo/__tests__/schema.test.ts src/lib/__tests__/insights.test.ts src/lib/__tests__/admin-roles.test.ts src/lib/__tests__/bulk-edit.test.ts",
+    "test": "node --import ./src/lib/seo/__tests__/register-loader.mjs --test src/lib/seo/__tests__/schema.test.ts src/lib/__tests__/insights.test.ts src/lib/__tests__/admin-roles.test.ts src/lib/__tests__/bulk-edit.test.ts src/lib/__tests__/image-url.test.ts",
     "costs:export": "node scripts/export-costs.mjs",
     "costs:seed": "node scripts/seed-costs.mjs"
   },
