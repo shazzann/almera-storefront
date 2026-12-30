@@ -10,9 +10,9 @@ import { CameraIcon, TrashIcon } from "./admin-icons";
 import { AdminSheet, EmptyState, Field, NumberInput, StickyBar, StockRow, SwitchRow, TopBar, Card } from "./ui";
 import { NEW_COLOUR_PREFIX, colourGroupOf, num, productPayload, renameForColour, stockRows, uniqueSlug, type ProductRow, type Tag } from "./lib";
 
-const FABRICS = ["Lawn", "Cotton", "Rayon", "Muslin", "Khushboo", "Hakoba", "Chiffon", "Silk", "Denim"];
-const PIECES = ["Kurta", "Shirt fabric", "Trouser", "Dupatta", "Choli", "Lehenga skirt", "Jacket", "Jeans"];
-const TAGS: { key: Tag; label: string }[] = [
+export const FABRICS = ["Lawn", "Cotton", "Rayon", "Muslin", "Khushboo", "Hakoba", "Chiffon", "Silk", "Denim"];
+export const PIECES = ["Kurta", "Shirt fabric", "Trouser", "Dupatta", "Choli", "Lehenga skirt", "Jacket", "Jeans"];
+export const TAGS: { key: Tag; label: string }[] = [
   { key: "new", label: "New arrival" },
   { key: "bestseller", label: "Most loved" },
   { key: "festive", label: "Festive" },

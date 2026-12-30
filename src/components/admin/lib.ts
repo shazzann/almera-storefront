@@ -1,4 +1,5 @@
 import { FREE_SIZE, formatLKR, SIZES, type GallerySettings, type HeroSettings } from "@/lib/catalog";
+import type { BulkChanges } from "@/lib/bulk-edit";
 import type { ConsoleRole } from "@/lib/admin-config";
 import { COD_MIN_DEPOSIT, getCodBalanceDue, requiresCodDeposit } from "@/lib/cod-deposit";
 import type {
@@ -190,6 +191,8 @@ export type AdminSource = {
   open(): Promise<{ ok: true; email: string; role: ConsoleRole; data: AdminData } | { ok: false; error: string }>;
   load(): Promise<AdminData>;
   saveProduct(payload: ProductPayload): Promise<unknown>;
+  /** Changes the same details on many products at once. */
+  bulkUpdateProducts(ids: string[], changes: BulkChanges): Promise<unknown>;
   setOrderStatus(orderId: string, next: OrderStatus): Promise<unknown>;
   recordDeposit(params: {
     orderId: string;
@@ -554,6 +557,7 @@ export function downloadOrdersCsv(orders: Order[]) {
 
 const ACTIVITY_VERB: Record<string, string> = {
   upsert_product: "Saved product",
+  bulk_edit_products: "Edited together:",
   update_order_status: "Updated order",
   record_bank_slip: "Recorded payment",
   refund_order: "Refunded order",

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  bulkUpdateProductsAction,
   deleteCouponAction,
   deleteProductAction,
   getAdminDashboardDataAction,
@@ -52,6 +53,10 @@ export const realSource: AdminSource = {
   },
   async saveProduct(payload: ProductPayload) {
     return upsertProductAction(await token(), payload as Parameters<typeof upsertProductAction>[1]);
+  },
+  async bulkUpdateProducts(ids, changes) {
+    const result = await bulkUpdateProductsAction(await token(), { ids, changes });
+    if (!result.ok) throw new Error(result.error);
   },
   async setOrderStatus(orderId, nextStatus) {
     return updateOrderStatusAction(await token(), { orderId, nextStatus });

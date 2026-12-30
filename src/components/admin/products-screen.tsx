@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ChevronIcon, PlusIcon } from "@/components/icons";
 import { FREE_SIZE, formatLKR, nameWithColour } from "@/lib/catalog";
 import { useAdmin } from "./admin-app";
+import { startBulkEdit } from "./bulk-editor";
 import { EyeOffIcon } from "./admin-icons";
 import { NEW_COLOUR_PREFIX, colourGroupOf, fromPrice, groupProducts, num, productInCategory, productPayload, stockRows, stockState, type ProductRow } from "./lib";
 import { AdminSheet, Chip, EmptyState, SearchBox, StockRow, SwitchRow, TopBar } from "./ui";
@@ -198,6 +199,19 @@ export function ProductGroupScreen({ id }: { id: string | null }) {
             </Chip>
           ))}
         </div>
+        {visible.length > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              startBulkEdit(visible.map((p) => p.slug));
+              go({ view: "product-bulk", id: id! });
+            }}
+            className="mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-ivory px-4 font-medium"
+          >
+            {visible.length === colours.length ? `Edit all ${colours.length} colours together` : `Edit these ${visible.length} colours together`}
+            <ChevronIcon className="size-4 opacity-40" />
+          </button>
+        )}
         <div className="mt-4 space-y-2.5">
           {visible.length === 0 ? (
             <EmptyState title="no matches" body={term ? `No colour here matches “${query.trim()}”.` : "No colours in this list right now."} />

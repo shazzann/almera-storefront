@@ -1,5 +1,6 @@
 "use client";
 
+import { UNSTITCHED_STOCK, bulkPatch, bulkProblem } from "@/lib/bulk-edit";
 import { categories as storeCategories, categoryGroups, DEFAULT_GALLERY, DEFAULT_HERO, DENIM_SIZES, SIZES, deliveryFee, type Product } from "@/lib/catalog";
 import {
   DEFAULT_FINANCE_SETTINGS,
@@ -10,7 +11,7 @@ import {
   type OperatingExpense,
   type RawOrder,
 } from "@/lib/insights.utils";
-import type { AdminData, AdminSource, Order, OrderItem, ProductRow } from "./lib";
+import { num, stockRows, type AdminData, type AdminSource, type Order, type OrderItem, type ProductRow } from "./lib";
 
 /**
  * In-memory stand-in for the real data, for trying the console in development.
@@ -279,6 +280,31 @@ export const previewSource: AdminSource = {
     const i = data.products.findIndex((x) => x.slug === p.slug);
     if (i >= 0) data.products[i] = row;
     else data.products.unshift(row);
+  },
+  async bulkUpdateProducts(ids, changes) {
+    await pause();
+    const chosen = data.products.filter((p) => p.id && ids.includes(p.id));
+    const problem = chosen.map((p) => bulkProblem(p, changes)).find(Boolean);
+    if (problem) throw new Error(problem.message);
+    data.products = data.products.map((p) => {
+      if (!chosen.includes(p)) return p;
+      const rows = stockRows(p);
+      const override = (stitching: string, size: string) => p.product_variants?.find((v) => v.stitching === stitching && v.size === size)?.cost_override ?? null;
+      const variants = [
+        ...(rows.unstitched != null
+          ? [{ stitching: "unstitched", size: "-", stock: changes.stock?.[UNSTITCHED_STOCK] ?? rows.unstitched, cost_override: override("unstitched", "-") }]
+          : []),
+        ...rows.stitched.map((s) => ({ stitching: "stitched", size: s.size, stock: changes.stock?.[s.size] ?? s.qty, cost_override: override("stitched", s.size) })),
+      ];
+      return {
+        ...p,
+        ...(bulkPatch(p, changes) as Partial<ProductRow>),
+        ...(changes.cost_unstitched !== undefined && p.price_unstitched != null ? { cost_unstitched: changes.cost_unstitched } : {}),
+        ...(changes.cost_stitched !== undefined && p.price_stitched != null ? { cost_stitched: changes.cost_stitched } : {}),
+        product_variants: variants,
+        stock: variants.reduce((sum, v) => sum + num(v.stock), 0),
+      };
+    });
   },
   async setOrderStatus(id, next) {
     await pause();

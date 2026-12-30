@@ -7,6 +7,7 @@ import { WardrobeMark } from "@/components/brand";
 import { canAccessInsights, type ConsoleRole } from "@/lib/admin-config";
 import { DEFAULT_GALLERY, DEFAULT_HERO } from "@/lib/catalog";
 import { BoxIcon, HomeIcon, InsightsIcon, MoreIcon, OrdersIcon } from "./admin-icons";
+import { BulkEditor } from "./bulk-editor";
 import { GalleryEditor } from "./gallery-editor";
 import { HeroEditor } from "./hero-editor";
 import { HomeScreen } from "./home-screen";
@@ -50,13 +51,13 @@ export function useAdmin() {
 const TABS = [
   { view: "home", label: "Home", Icon: HomeIcon, owns: ["home"] },
   { view: "orders", label: "Orders", Icon: OrdersIcon, owns: ["orders", "order"] },
-  { view: "products", label: "Products", Icon: BoxIcon, owns: ["products", "product-group", "product"] },
+  { view: "products", label: "Products", Icon: BoxIcon, owns: ["products", "product-group", "product-bulk", "product"] },
   { view: "insights", label: "Insights", Icon: InsightsIcon, owns: ["insights"] },
   { view: "more", label: "More", Icon: MoreIcon, owns: ["more", "promos", "promo", "categories", "category", "category-order", "activity", "hero", "gallery"] },
 ] as const;
 
 /** Screens that fill the phone and keep their own action bar in place of the tabs. */
-const FULL_SCREEN = ["order", "product", "promo", "category", "category-order", "hero", "gallery"];
+const FULL_SCREEN = ["order", "product", "product-bulk", "promo", "category", "category-order", "hero", "gallery"];
 
 const EMPTY: AdminData = { categories: [], products: [], orders: [], coupons: [], auditLogs: [], hero: DEFAULT_HERO, gallery: DEFAULT_GALLERY };
 
@@ -280,6 +281,8 @@ function Screen({ view, id }: { view: string; id: string | null }) {
       return <ProductsScreen />;
     case "product-group":
       return <ProductGroupScreen id={id} />;
+    case "product-bulk":
+      return <BulkEditor key={id} id={id} />;
     case "insights":
       return <InsightsDashboard />;
     case "product":

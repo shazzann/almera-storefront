@@ -20,6 +20,7 @@ import { DEFAULT_FINANCE_SETTINGS, type FinanceSettings } from "@/lib/insights.u
 import { restoreStock, type StockItem } from "@/lib/stock-helpers.server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin.server";
 import { PAYMENT_PROOF_BUCKET, purgeExpiredPaymentProofs } from "@/lib/payment-proofs.server";
+import { UNSTITCHED_STOCK, bulkPatch, bulkProblem, type BulkChanges, type BulkPatch } from "@/lib/bulk-edit";
 import sharp from "sharp";
 import { IMAGE_VARIANT_WIDTHS, buildImageUrl, getStoragePath, hasVariants, variantPath, withVariantPaths } from "@/lib/image-url";
 
@@ -458,6 +459,137 @@ export async function upsertProductAction(
 
   revalidateCatalogCache([data.slug], data.categories);
   return data;
+}
+
+const bulkText = (max: number) => z.string().trim().max(max);
+const bulkAmount = z.number().finite().min(0).max(99_999_999);
+const bulkList = z.object({ add: z.array(bulkText(80).min(1)).max(50), remove: z.array(bulkText(80).min(1)).max(50) });
+const bulkEditSchema = z.object({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(300),
+  changes: z.strictObject({
+    name: bulkText(200).min(2).optional(),
+    description: bulkText(5000).optional(),
+    fabric: bulkText(120).optional(),
+    care: bulkText(500).min(1).nullable().optional(),
+    subcategory: bulkText(80).min(1).nullable().optional(),
+    price_unstitched: bulkAmount.positive().optional(),
+    price_stitched: bulkAmount.positive().optional(),
+    was_price_unstitched: bulkAmount.positive().nullable().optional(),
+    was_price_stitched: bulkAmount.positive().nullable().optional(),
+    cost_unstitched: bulkAmount.nullable().optional(),
+    cost_stitched: bulkAmount.nullable().optional(),
+    categories: bulkList.optional(),
+    tags: z.object({ add: z.array(z.enum(["new", "bestseller", "festive"])), remove: z.array(z.enum(["new", "bestseller", "festive"])) }).optional(),
+    pieces: bulkList.optional(),
+    is_active: z.boolean().optional(),
+    is_featured: z.boolean().optional(),
+    stock: z.record(z.string().min(1).max(20), z.number().int().min(0).max(100_000)).optional(),
+  }),
+});
+
+/**
+ * Changes the same details on many products. Writes only the columns that change, so photos and
+ * stock sold in the meantime are never overwritten by what the phone had loaded.
+ */
+export async function bulkUpdateProductsAction(
+  accessToken: string | null | undefined,
+  input: { ids: string[]; changes: BulkChanges },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await assertConsoleAccess(accessToken);
+  const parsed = bulkEditSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Some of those details aren't valid. Check them and try again." };
+
+  const ids = [...new Set(parsed.data.ids)];
+  const changes: BulkChanges = parsed.data.changes;
+  const supabase = getSupabaseAdmin(accessToken);
+
+  const { data: rows, error } = await supabase
+    .from("products")
+    .select(
+      "id, slug, name, description, fabric, care, subcategory, categories, tags, pieces, sizes, price_unstitched, price_stitched, was_price_unstitched, was_price_stitched, is_active, is_featured",
+    )
+    .in("id", ids);
+  if (error) return { ok: false, error: "The products couldn't be loaded. Nothing was changed." };
+  if (rows.length !== ids.length) return { ok: false, error: "Some of these colours were deleted. Go back and try again. Nothing was changed." };
+
+  for (const row of rows) {
+    const problem = bulkProblem(row, changes);
+    if (problem) return { ok: false, error: `${problem.message} Nothing was changed.` };
+  }
+
+  const updatedAt = new Date().toISOString();
+  const failures: string[] = [];
+
+  // Colours of one item mostly get the same new values, so they share an update.
+  const byPatch = new Map<string, { patch: BulkPatch; ids: string[] }>();
+  for (const row of rows) {
+    const patch = bulkPatch(row, changes);
+    if (Object.keys(patch).length === 0) continue;
+    const key = JSON.stringify(patch);
+    const same = byPatch.get(key);
+    if (same) same.ids.push(row.id);
+    else byPatch.set(key, { patch, ids: [row.id] });
+  }
+  const updates = [...byPatch.values()];
+  for (let i = 0; i < updates.length; i += 10) {
+    const results = await Promise.all(
+      updates.slice(i, i + 10).map((u) => supabase.from("products").update({ ...u.patch, updated_at: updatedAt }).in("id", u.ids).select("id")),
+    );
+    results.forEach((r, n) => {
+      if (r.error) failures.push(r.error.message);
+      else if (r.data.length !== updates[i + n].ids.length) failures.push("Some products were not updated");
+    });
+  }
+
+  if (changes.stock) {
+    const stock = changes.stock;
+    // The database keeps each product's total in step with these rows.
+    const variants = rows.flatMap((row) => {
+      const sizes: string[] = row.sizes?.length ? row.sizes : [...SIZES];
+      return [
+        ...(row.price_unstitched != null && stock[UNSTITCHED_STOCK] !== undefined
+          ? [{ product_id: row.id, stitching: "unstitched", size: "-", stock: stock[UNSTITCHED_STOCK], is_active: true, sort_order: 0 }]
+          : []),
+        ...(row.price_stitched != null
+          ? sizes.flatMap((size, i) =>
+              stock[size] !== undefined ? [{ product_id: row.id, stitching: "stitched", size, stock: stock[size], is_active: true, sort_order: i + 1 }] : [],
+            )
+          : []),
+      ];
+    });
+    if (variants.length > 0) {
+      const { error: stockError } = await supabase.from("product_variants").upsert(variants, { onConflict: "product_id,stitching,size" });
+      if (stockError) failures.push(stockError.message);
+    }
+  }
+
+  for (const way of ["unstitched", "stitched"] as const) {
+    const cost = changes[`cost_${way}`];
+    if (cost === undefined) continue;
+    const costs = rows
+      .filter((row) => row[`price_${way}`] != null)
+      .map((row) => ({ product_id: row.id, [`cost_${way}`]: cost, updated_at: updatedAt }));
+    if (costs.length === 0) continue;
+    const { error: costError } = await supabase.from("product_costs").upsert(costs, { onConflict: "product_id" });
+    if (costError) failures.push(costError.message);
+  }
+
+  await logAuditEvent({
+    userId: admin.userId,
+    action: "bulk_edit_products",
+    entityType: "product",
+    details: { name: `${changes.name ?? rows[0].name} (${rows.length} colours)`, slugs: rows.map((r) => r.slug), changes, failed: failures.length > 0 },
+    accessToken,
+  });
+
+  const categories = new Set([...rows.flatMap((r) => (r.categories ?? []) as string[]), ...(changes.categories?.add ?? [])]);
+  revalidateCatalogCache(rows.map((r) => r.slug), [...categories]);
+
+  if (failures.length > 0) {
+    console.error("[admin] Bulk edit partly failed:", failures);
+    return { ok: false, error: "Some changes didn't save. Check the colours, then save again." };
+  }
+  return { ok: true };
 }
 
 export async function deleteProductAction(
