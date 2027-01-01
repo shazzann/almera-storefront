@@ -89,6 +89,22 @@ export function Footer({
           <p>Cash on delivery · Bank transfer · Island-wide courier</p>
         </div>
       </div>
+
+      <div className="border-t border-ink/12 bg-ink/[0.04]">
+        <div className="mx-auto flex max-w-7xl items-center justify-center px-5 py-3.5 text-xs text-ink/65 sm:px-8">
+          <p>
+            Built by{" "}
+            <a
+              href="https://syncjs.dev/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-ink underline decoration-ink/35 underline-offset-4 transition-colors hover:text-ivory hover:decoration-ivory"
+            >
+              SyncJS
+            </a>
+          </p>
+        </div>
+      </div>
     </footer>
   );
 }
