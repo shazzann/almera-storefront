@@ -16,17 +16,27 @@ almera is a Colombo-based Sri Lankan fashion boutique founded in 2024, specializ
 5. **Casual (`/shop/casual`)** — Relaxed prints and easy co-ords for weekends and visits.
 6. **Lawns (`/shop/lawns`)** — Breathable printed and embroidered three-piece lawn suits, available unstitched or stitched to size.
 7. **Lux (`/shop/lux`)** — Rich fabrics and dense hand embellishment; most pieces are one of a kind.
-8. **Ready to Wear (`/shop/ready-to-wear`)** — Finished, pressed outfits in standard sizes M–XXL ready for immediate dispatch.
+8. **Ready to Wear (`/shop/ready-to-wear`)** — Finished, pressed outfits in standard sizes M–3XL ready for immediate dispatch.
 9. **Western (`/shop/western`)** — Subcategories: `Denim`. High-waist jeans, jackets, and co-ords in waist sizes 26–34.
 
 ## 3. Standard Size Guides
-### Stitched Suits & Ready-to-Wear (Inches)
-| Size | Chest | Waist | Hip | Shirt Length |
-|------|-------|-------|-----|--------------|
-| M    | 38"   | 34"   | 40" | 38–40"       |
-| L    | 40"   | 36"   | 42" | 38–40"       |
-| XL   | 42"   | 38"   | 44" | 39–41"       |
-| XXL  | 44"   | 40"   | 46" | 39–41"       |
+### Kurti (Inches)
+| Size | Chest | Waist | Hip |
+|------|-------|-------|-----|
+| M    | 38"   | 36"   | 42" |
+| L    | 40"   | 38"   | 44" |
+| XL   | 42"   | 40"   | 48" |
+| XXL  | 44"   | 42"   | 50" |
+| 3XL  | 46"   | 44"   | 52" |
+
+### Kurti Pant (Inches)
+| Size | Waist | Hip   | Full length | Inseam |
+|------|-------|-------|-------------|--------|
+| M    | 27.6" | 34.6" | 37.4"       | 28.0"  |
+| L    | 28.3" | 36.2" | 38.6"       | 28.3"  |
+| XL   | 29.1" | 37.8" | 38.6"       | 28.3"  |
+| XXL  | 31.5" | 42.5" | 39.4"       | 28.3"  |
+| 3XL  | 33.5" | 44.5" | 41.4"       | 30.3"  |
 
 ### Western Denim (Inches)
 | Size | Waist | Hip | Length |
@@ -39,7 +49,7 @@ almera is a Colombo-based Sri Lankan fashion boutique founded in 2024, specializ
 
 ## 4. Pricing, Stitching, Delivery & Return Rules
 - **Unstitched 3-Piece**: Includes shirt fabric, 2.5m trouser fabric, and 2.5m dupatta. Dispatches in 1–2 working days.
-- **Custom Stitching**: Available on eligible 3-piece suits in sizes M–XXL for **Rs. 3,500**. Custom measurements can be added in checkout notes. Dispatches in 5–7 working days.
+- **Custom Stitching**: Available on eligible 3-piece suits in sizes M–3XL for **Rs. 3,500**. Custom measurements can be added in checkout notes. Dispatches in 5–7 working days.
 - **Island-wide Courier**:
   - Covers all 25 districts of Sri Lanka in **2–4 working days**.
   - Rate: **Rs. 550** for the first piece + **Rs. 100** for each additional piece.

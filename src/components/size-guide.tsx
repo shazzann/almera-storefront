@@ -3,6 +3,7 @@ const KURTI_ROWS = [
   { size: "L", chest: 40, waist: 38, hip: 44 },
   { size: "XL", chest: 42, waist: 40, hip: 48 },
   { size: "XXL", chest: 44, waist: 42, hip: 50 },
+  { size: "3XL", chest: 46, waist: 44, hip: 52 },
 ];
 
 const PANT_ROWS = [
@@ -10,6 +11,7 @@ const PANT_ROWS = [
   { size: "L", waist: "28.3", hip: "36.2", length: "38.6", inseam: "28.3" },
   { size: "XL", waist: "29.1", hip: "37.8", length: "38.6", inseam: "28.3" },
   { size: "XXL", waist: "31.5", hip: "42.5", length: "39.4", inseam: "28.3" },
+  { size: "3XL", waist: "33.5", hip: "44.5", length: "41.4", inseam: "30.3" },
 ];
 
 const DENIM_ROWS = [

@@ -59,10 +59,10 @@ export type Product = {
   stock: number;
   /** Stock count specifically for the unstitched 3-piece fabric option, when tracked per variant. */
   unstitchedStock?: number;
-  /** Stock count per stitched size (e.g. { XS: 2, S: 3, M: 0, L: 1, XL: 2 } or { "26": 2, "28": 4, ... }). */
+  /** Stock count per stitched size (e.g. { M: 0, L: 1, XL: 2, XXL: 1, "3XL": 1 } or { "26": 2, "28": 4, ... }). */
   sizeStock?: Record<string, number>;
   tags: ("new" | "bestseller" | "festive")[];
-  /** Overrides the standard M–XXL sizes, and switches the size guide to the denim chart. */
+  /** Overrides the standard M–3XL sizes, and switches the size guide to the denim chart. */
   sizes?: readonly string[];
   care?: string;
   /** Shared by the listings that are colours of one item. */
@@ -100,7 +100,7 @@ export const editorial = {
   bridal: u("1746372283841-dbb3838f9935"),
 };
 
-export const SIZES = ["M", "L", "XL", "XXL"] as const;
+export const SIZES = ["M", "L", "XL", "XXL", "3XL"] as const;
 export const DENIM_SIZES = ["26", "28", "30", "32", "34"] as const;
 export const FREE_SIZE = "Free Size" as const;
 export const FREE_SIZES = [FREE_SIZE] as const;

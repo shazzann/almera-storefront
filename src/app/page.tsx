@@ -259,7 +259,7 @@ export default async function Home() {
               label="Stitched"
               title="made to your size by our tailors"
               points={[
-                "Standard sizes M–XXL, see the size guide",
+                "Standard sizes M–3XL, see the size guide",
                 `Lawn stitching adds ${formatLKR(STITCHING_FEE)}`,
                 "Stitched and pressed in 5–7 days",
               ]}

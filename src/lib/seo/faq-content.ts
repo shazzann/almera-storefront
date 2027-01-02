@@ -51,7 +51,7 @@ export const HOME_FAQS: FaqEntry[] = [
   },
   {
     q: "Can I order a 3-piece lawn suit stitched to my size?",
-    a: `Yes. Many of our three-piece suits can be ordered either unstitched for your own tailor or stitched by our in-house tailors in sizes M to XXL for an additional ${formatLKR(STITCHING_FEE)}.`,
+    a: `Yes. Many of our three-piece suits can be ordered either unstitched for your own tailor or stitched by our in-house tailors in sizes M to 3XL for an additional ${formatLKR(STITCHING_FEE)}.`,
   },
   {
     q: "What payment methods do you accept in Sri Lanka?",
@@ -81,7 +81,7 @@ export const CATEGORY_SEO_CONTENT: Record<CategorySlug | "all", CategorySeoCopy>
     heading: "Pakistani Lawn Suits, Shalwar Kameez & Bridal Lehengas in Sri Lanka",
     paragraphs: [
       "Welcome to the complete almera wardrobe — curated piece by piece for women across Sri Lanka who value breathable fabrics, authentic South Asian craftsmanship, and effortless elegance. From everyday cotton, rayon, and muslin kurtis to original Pakistani three-piece lawn suits and hand-embellished bridal lehengas, every outfit is selected in limited quantities.",
-      `Choose unstitched fabric for your own tailor or have our tailors stitch your suit to size M–XXL for ${formatLKR(STITCHING_FEE)}. Every order ships island-wide across all 25 Sri Lankan districts in ${DELIVERY.standard.eta}, with free delivery on orders above ${formatLKR(FREE_DELIVERY_FROM)}.`,
+      `Choose unstitched fabric for your own tailor or have our tailors stitch your suit to size M–3XL for ${formatLKR(STITCHING_FEE)}. Every order ships island-wide across all 25 Sri Lankan districts in ${DELIVERY.standard.eta}, with free delivery on orders above ${formatLKR(FREE_DELIVERY_FROM)}.`,
     ],
     faqs: HOME_FAQS,
   },
@@ -131,7 +131,7 @@ export const CATEGORY_SEO_CONTENT: Record<CategorySlug | "all", CategorySeoCopy>
     heading: "100% Original Pakistani Lawn & Embroidered Suits in Sri Lanka",
     paragraphs: [
       "Shop authentic Pakistani unstitched and stitched three-piece suits in Sri Lanka. Each set includes an embroidered or printed shirt, matching trouser fabric, and a statement chiffon, organza, or lawn dupatta.",
-      `Order your Pakistani suit unstitched (ships in 1–2 working days) or stitched to size M–XXL by our tailors (${formatLKR(STITCHING_FEE)} stitching fee, dispatched in 5–7 days).`,
+      `Order your Pakistani suit unstitched (ships in 1–2 working days) or stitched to size M–3XL by our tailors (${formatLKR(STITCHING_FEE)} stitching fee, dispatched in 5–7 days).`,
     ],
     faqs: [
       {
@@ -152,13 +152,13 @@ export const CATEGORY_SEO_CONTENT: Record<CategorySlug | "all", CategorySeoCopy>
   lawns: {
     heading: "Unstitched & Stitched Pakistani Lawn Suits in Sri Lanka",
     paragraphs: [
-      "Breathable printed and embroidered lawn suits tailored for Sri Lanka's tropical climate. Wear them unstitched with your own tailor or choose our in-house stitching service in sizes M to XXL.",
+      "Breathable printed and embroidered lawn suits tailored for Sri Lanka's tropical climate. Wear them unstitched with your own tailor or choose our in-house stitching service in sizes M to 3XL.",
       `Adding custom stitching costs ${formatLKR(STITCHING_FEE)} and takes 5–7 working days before island-wide courier dispatch.`,
     ],
     faqs: [
       {
         q: "Can I buy almera lawn suits either stitched or unstitched?",
-        a: `Yes. You can order the 3-piece unstitched fabric for immediate dispatch (1–2 days) or select Stitched in sizes M–XXL for ${formatLKR(STITCHING_FEE)} (ready in 5–7 days).`,
+        a: `Yes. You can order the 3-piece unstitched fabric for immediate dispatch (1–2 days) or select Stitched in sizes M–3XL for ${formatLKR(STITCHING_FEE)} (ready in 5–7 days).`,
       },
       ...DEFAULT_CATEGORY_FAQS,
     ],
@@ -174,13 +174,13 @@ export const CATEGORY_SEO_CONTENT: Record<CategorySlug | "all", CategorySeoCopy>
   "ready-to-wear": {
     heading: "Ready-to-Wear Stitched Shalwar Kameez & Festive Outfits",
     paragraphs: [
-      "Finished, pressed, and ready to wear the day your parcel arrives. Our Ready to Wear collection includes pre-stitched three-piece suits, embroidered kurtis, and occasion ensembles in standard sizes M to XXL.",
+      "Finished, pressed, and ready to wear the day your parcel arrives. Our Ready to Wear collection includes pre-stitched three-piece suits, embroidered kurtis, and occasion ensembles in standard sizes M to 3XL.",
       `Dispatched within 1–2 working days via island-wide courier (${DELIVERY.standard.eta}).`,
     ],
     faqs: [
       {
         q: "What sizes are available in Ready to Wear?",
-        a: "Our Ready to Wear outfits are stocked in standard sizes M, L, XL, and XXL. Check the size guide on each product page for exact chest, waist, hip, and length measurements.",
+        a: "Our Ready to Wear outfits are stocked in standard sizes M, L, XL, XXL, and 3XL. Check the size guide on each product page for exact chest, waist, hip, and length measurements.",
       },
       ...DEFAULT_CATEGORY_FAQS,
     ],

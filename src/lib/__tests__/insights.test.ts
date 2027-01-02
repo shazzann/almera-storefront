@@ -680,4 +680,50 @@ describe("computeInsightsReport financial & apparel metrics", () => {
     assert.equal(report.inventory.stockValueAtRetail, 65000);
     assert.equal(report.inventory.projectedMarginPct, null);
   });
+
+  it("tracks 3XL stock in sizeDemand and flags broken size runs when only 3XL is in stock", () => {
+    const range = resolveDateRange("month", "2026-12-10");
+    const only3xlProduct: RawProduct = {
+      id: "prod-3xl",
+      slug: "sage-lawn-3xl",
+      name: "Sage Lawn",
+      categories: ["lawns"],
+      colour: "Sage",
+      fabric: "Lawn",
+      price_stitched: 14000,
+      cost_stitched: 8500,
+      stock: 2,
+      is_active: true,
+      product_variants: [
+        { id: "v-3xl-m", stitching: "stitched", size: "M", stock: 0 },
+        { id: "v-3xl-l", stitching: "stitched", size: "L", stock: 0 },
+        { id: "v-3xl-xl", stitching: "stitched", size: "XL", stock: 0 },
+        { id: "v-3xl-xxl", stitching: "stitched", size: "XXL", stock: 0 },
+        { id: "v-3xl-3xl", stitching: "stitched", size: "3XL", stock: 2 },
+      ],
+    };
+
+    const report = computeInsightsReport({
+      range,
+      scope: "all_active",
+      orders: [],
+      itemCostSnapshots: [],
+      products: [only3xlProduct],
+      categories: [{ slug: "lawns", name: "Lawns" }],
+      coupons: [],
+      expenses: [],
+      financeSettings: DEFAULT_FINANCE_SETTINGS,
+      allCustomerOrders: [],
+      recent60dProductSlugs: new Set(),
+    });
+
+    const threeXlRow = report.sizeDemand.find((r) => r.size === "3XL");
+    assert.ok(threeXlRow, "Expected 3XL entry in sizeDemand");
+    assert.equal(threeXlRow.stockOnHand, 2);
+
+    assert.equal(report.brokenSizeProducts.length, 1);
+    assert.equal(report.brokenSizeProducts[0].slug, "sage-lawn-3xl");
+    assert.deepEqual(report.brokenSizeProducts[0].missingCoreSizes, ["M", "L"]);
+    assert.deepEqual(report.brokenSizeProducts[0].inStockSizes, ["3XL (2)"]);
+  });
 });

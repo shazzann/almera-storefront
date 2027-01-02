@@ -70,7 +70,7 @@ ${featured
 
 ## Delivery & Stitching Summary
 - **Unstitched 3-Piece**: Ships in 1–2 working days.
-- **Custom Stitched (M–XXL)**: Adds ${formatLKR(STITCHING_FEE)}; ready in 5–7 working days.
+- **Custom Stitched (M–3XL)**: Adds ${formatLKR(STITCHING_FEE)}; ready in 5–7 working days.
 - **Island-wide Courier (${COUNTRY_NAME})**: ${DELIVERY.standard.eta} — ${formatLKR(
     DELIVERY.standard.firstPiece,
   )} first piece, ${formatLKR(DELIVERY.standard.extraPiece)} each additional piece, **Free over ${formatLKR(

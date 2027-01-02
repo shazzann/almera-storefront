@@ -535,7 +535,7 @@ function EditorForm({ existing, colourSource, onDeleting }: { existing?: Product
                   <MarginPreview priceStr={form.priceStitched} costStr={form.costStitched} />
                   <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Size type">
                     {[
-                      { label: "M to XXL", sizes: [...SIZES] as string[] },
+                      { label: "M to 3XL", sizes: [...SIZES] as string[] },
                       { label: "Denim 26 to 34", sizes: [...DENIM_SIZES] as string[] },
                       { label: "Free Size", sizes: [...FREE_SIZES] as string[] },
                     ].map((o) => {

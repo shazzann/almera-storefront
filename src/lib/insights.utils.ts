@@ -1492,10 +1492,10 @@ export function computeInsightsReport(input: ComputeInsightsInput): InsightsRepo
         }
       }
 
-      // Broken size run detection for stitched garments (M, L, XL, XXL)
+      // Broken size run detection for stitched garments (M, L, XL, XXL, 3XL)
       const stitchedVariants = activeVariants.filter((v) => v.stitching === "stitched" && v.size !== "-");
       const stitchedTotal = stitchedVariants.reduce((s, v) => s + Math.max(0, num(v.stock)), 0);
-      if (stitchedTotal > 0 && stitchedVariants.some((v) => ["M", "L", "XL", "XXL"].includes(v.size))) {
+      if (stitchedTotal > 0 && stitchedVariants.some((v) => (SIZES as readonly string[]).includes(v.size))) {
         const core = ["M", "L"];
         const missingCore = core.filter((sz) => {
           const row = stitchedVariants.find((v) => v.size === sz);
